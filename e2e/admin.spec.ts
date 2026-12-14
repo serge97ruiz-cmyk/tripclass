@@ -30,7 +30,8 @@ test.describe("panel administrativo", () => {
   test("login, estadísticas, solicitudes y estados", async ({ page }) => {
     await login(page);
     await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
-    await expect(page.getByText("Viajes publicados")).toBeVisible();
+    await expect(page.getByText("Ofertas publicadas")).toBeVisible();
+    await expect(page.getByText("Margen vigente")).toBeVisible();
 
     await page.getByRole("navigation", { name: "Administración" }).getByRole("link", { name: "Solicitudes" }).click();
     const first = page.locator("li").filter({ has: page.getByRole("heading", { level: 2 }) }).first();
@@ -56,10 +57,10 @@ test.describe("panel administrativo", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Salou y parque temático");
   });
 
-  test("crea un viaje con tarifas y aparece en el catálogo", async ({ page }) => {
+  test("crea una oferta con coste, aplica el margen y aparece en la web", async ({ page }) => {
     await login(page);
     await page.goto("/admin/viajes/nuevo");
-    await page.getByRole("button", { name: "Guardar viaje" }).click();
+    await page.getByRole("button", { name: "Guardar oferta" }).click();
     await expect(page.getByText("Revisa los campos marcados")).toBeVisible();
 
     await page.getByLabel("Nombre").fill("Toledo, ciudad de las tres culturas");
@@ -68,19 +69,49 @@ test.describe("panel administrativo", () => {
     await page.getByRole("textbox", { name: "Descripción", exact: true }).fill("Visitas guiadas a la catedral, sinagogas y el casco histórico de Toledo.");
     await page.getByLabel("Destino").selectOption({ label: "Madrid (España)" });
     await page.getByLabel("Días").fill("1");
-    await page.getByRole("checkbox", { name: "Centro educativo" }).check();
+    await page.getByLabel("Proveedor", { exact: true }).selectOption({ label: "Agencia Grupos Centro (DEMO)" });
+    await page.getByRole("checkbox", { name: "Colegio o instituto" }).check();
     await page.getByRole("checkbox", { name: "Primavera" }).check();
     await page.getByLabel("Título del día 1").fill("Toledo monumental");
     await page.getByRole("button", { name: "Añadir tarifa" }).click();
-    await page.getByLabel("Precio por persona").fill("89");
+    await page.getByLabel("Coste por persona (precio de origen)").fill("89");
+    // Live preview: 89 € + 5 % = 93,45 €
+    await expect(page.getByText(/precio final 93,45/)).toBeVisible();
     await page.getByLabel("Publicación").selectOption("published");
-    await page.getByRole("button", { name: "Guardar viaje" }).click();
+    await page.getByRole("button", { name: "Guardar oferta" }).click();
     await expect(page).toHaveURL(/\/admin\/viajes\/[0-9a-f-]{36}\?guardado=1$/);
-    await expect(page.getByText("Viaje guardado").first()).toBeVisible();
+    await expect(page.getByText("Oferta guardada").first()).toBeVisible();
 
     await page.goto("/viajes/toledo-ciudad-de-las-tres-culturas");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Toledo, ciudad de las tres culturas");
-    await expect(page.getByText("89 €").first()).toBeVisible();
+    await expect(page.getByText(/93,45/).first()).toBeVisible();
+    // The provider cost never reaches the public page.
+    await expect(page.getByText(/89,00|89 €/)).toHaveCount(0);
+  });
+
+  test("proveedores, márgenes, vigencias e historial", async ({ page }) => {
+    await login(page);
+    const nav = page.getByRole("navigation", { name: "Administración" });
+    await nav.getByRole("link", { name: "Proveedores" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Proveedores");
+    await page.getByRole("link", { name: "Mayorista Peninsular (DEMO)" }).click();
+    await expect(page.getByRole("heading", { name: "Importar ofertas (feed autorizado)" })).toBeVisible();
+
+    await nav.getByRole("link", { name: "Márgenes" }).click();
+    const examples = page.getByRole("table");
+    await expect(examples.getByRole("row").filter({ hasText: "4000" }).or(examples.getByRole("row").filter({ hasText: "4.000" }))).toContainText(/4\.?150/);
+    await page.getByLabel("Porcentaje sobre el coste (%)").fill("6");
+    await expect(examples.getByRole("row").filter({ hasText: /^\s*500/ }).first()).toContainText("530");
+    await page.getByRole("button", { name: "Guardar márgenes y recalcular precios" }).click();
+    await expect(page.getByText(/Margen guardado/)).toBeVisible();
+    await page.getByLabel("Porcentaje sobre el coste (%)").fill("5");
+    await page.getByRole("button", { name: "Guardar márgenes y recalcular precios" }).click();
+    await expect(page.getByText(/Margen guardado/)).toBeVisible();
+
+    await nav.getByRole("link", { name: "Vigencias" }).click();
+    await expect(page.getByRole("heading", { name: "Tarifas caducadas" })).toBeVisible();
+    await nav.getByRole("link", { name: "Historial de precios" }).click();
+    await expect(page.getByText("Cambio de margen").first()).toBeVisible();
   });
 
   test("las acciones de servidor rechazan llamadas sin sesión", async ({ page, request }) => {

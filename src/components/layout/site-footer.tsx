@@ -10,15 +10,15 @@ export function SiteFooter() {
           <Logo inverse />
           <p className="text-sm leading-relaxed">Tu grupo. Vuestro viaje. Nuestra búsqueda.</p>
           <p className="text-xs text-navy-300">
-            Plataforma de búsqueda de viajes organizados para grupos en España. Versión MVP: el catálogo actual contiene datos de demostración.
+            Buscador de ofertas de viajes para grupos en España. Versión de demostración: los proveedores y las ofertas actuales son ficticios.
           </p>
         </div>
-        <FooterCol title="Viajes" links={INTEREST_KEYS.slice(0, 6).map((k) => ({ href: `/viajes?category=${k}`, label: INTERESTS[k] }))} />
+        <FooterCol title="Ofertas" links={INTEREST_KEYS.slice(0, 6).map((k) => ({ href: `/viajes?category=${k}`, label: INTERESTS[k] }))} />
         <FooterCol
           title="TripClass"
           links={[
             { href: "/como-funciona", label: "Cómo funciona" },
-            { href: "/viajes", label: "Catálogo" },
+            { href: "/viajes", label: "Todas las ofertas" },
             { href: "/solicitar-presupuesto", label: "Solicitar presupuesto" },
             { href: "/contacto", label: "Contacto" },
           ]}

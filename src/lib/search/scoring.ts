@@ -1,5 +1,8 @@
 import { SCORE_TUNING, SCORE_WEIGHTS, type ScoreCriterion, type ScoreWeights } from "@/config/search";
-import { GROUP_TYPES, INTERESTS, REGIONS, SEASONS, type Interest, type Season } from "@/lib/domain/constants";
+import {
+  ACCOMMODATION_LEVELS, ACCOMMODATION_LEVEL_KEYS, GROUP_TYPES, INTERESTS, MEAL_PLANS, MEAL_PLAN_KEYS, REGIONS, SEASONS,
+  TRANSPORT_TYPES, type Interest, type Season,
+} from "@/lib/domain/constants";
 import type { SearchCriteria } from "@/lib/domain/schemas";
 import type { TripSummary } from "@/lib/domain/types";
 import { quoteTrip, seasonForMonth, type PriceQuote } from "@/lib/pricing/pricing";
@@ -38,11 +41,16 @@ export interface ScoreOptions {
 
 /** Criteria whose mismatch turns a trip into an "alternative". */
 const HARD_CRITERIA: ReadonlySet<ScoreCriterion> = new Set([
-  "destination", "budget", "group_type", "participants", "duration", "season", "interests",
+  "destination", "budget", "group_type", "participants", "duration", "season", "interests", "availability",
 ]);
 
+export function effectiveMonth(c: SearchCriteria): number | undefined {
+  return c.month ?? (c.date_from ? Number(c.date_from.slice(5, 7)) : undefined);
+}
+
 export function effectiveSeason(c: SearchCriteria): Season | undefined {
-  return c.season ?? (c.month ? seasonForMonth(c.month) : undefined);
+  const month = effectiveMonth(c);
+  return c.season ?? (month ? seasonForMonth(month) : undefined);
 }
 
 function result(
@@ -60,14 +68,24 @@ function result(
 function tripDocument(trip: TripSummary): string {
   return [
     trip.name, trip.short_description, trip.description, trip.tags.join(" "),
-    trip.destination.city, trip.destination.country, trip.category.name,
+    trip.destination.city, trip.destination.country, trip.destination.area ?? "", trip.category.name,
+    trip.activities.map((a) => a.name).join(" "),
+  ].join(" ");
+}
+
+function activitiesDocument(trip: TripSummary): string {
+  return [
+    trip.activities.map((a) => `${a.name} ${a.description ?? ""}`).join(" "),
+    trip.services.filter((s) => s.included).map((s) => s.name).join(" "),
+    trip.itinerary.map((d) => `${d.title} ${d.description}`).join(" "),
+    trip.short_description,
   ].join(" ");
 }
 
 export function scoreTrip(trip: TripSummary, c: SearchCriteria, opts: ScoreOptions): ScoredTrip {
   const w: ScoreWeights = { ...SCORE_WEIGHTS, ...opts.weights };
   const season = effectiveSeason(c);
-  const quote = quoteTrip(trip.pricing_rules, { participants: c.participants, season, today: opts.today });
+  const quote = quoteTrip(trip.pricing_rules, { participants: c.participants, season, today: opts.today, travelDate: c.date_from });
   const out: CriterionResult[] = [];
   const place = `${trip.destination.city} (${trip.destination.country})`;
 
@@ -76,12 +94,12 @@ export function scoreTrip(trip: TripSummary, c: SearchCriteria, opts: ScoreOptio
     const wanted = c.destination ? normalizeText(c.destination) : null;
     const placeMatch =
       wanted !== null &&
-      [trip.destination.city, trip.destination.country].some((p) => {
+      [trip.destination.city, trip.destination.country, trip.destination.area ?? ""].filter(Boolean).some((p) => {
         const n = normalizeText(p);
         return n === wanted || n.includes(wanted) || wanted.includes(n);
       });
     const regionMatch = c.destination_region !== undefined && trip.destination.region === c.destination_region;
-    if (placeMatch) out.push(result("destination", "Destino", "match", 1, `Destino: ${place}`, w));
+    if (placeMatch) out.push(result("destination", "Destino", "match", 1, place, w));
     else if (regionMatch && !wanted) out.push(result("destination", "Destino", "match", 1, `En ${REGIONS[trip.destination.region]}: ${place}`, w));
     else if (regionMatch) out.push(result("destination", "Destino", "partial", 0.5, `Otro destino en ${REGIONS[trip.destination.region]}: ${place}`, w));
     else out.push(result("destination", "Destino", "mismatch", 0, `Destino distinto: ${place}`, w));
@@ -155,6 +173,65 @@ export function scoreTrip(trip: TripSummary, c: SearchCriteria, opts: ScoreOptio
     );
   }
 
+  // Accommodation level (soft)
+  if (c.accommodation_level) {
+    const want = ACCOMMODATION_LEVEL_KEYS.indexOf(c.accommodation_level);
+    const level = trip.accommodation_level;
+    if (!level) out.push(result("accommodation", "Alojamiento", "unknown", SCORE_TUNING.unknownFactor, "Categoría de alojamiento a confirmar", w));
+    else {
+      const diff = ACCOMMODATION_LEVEL_KEYS.indexOf(level) - want;
+      const label = ACCOMMODATION_LEVELS[level];
+      if (diff === 0) out.push(result("accommodation", "Alojamiento", "match", 1, label, w));
+      else if (diff > 0) out.push(result("accommodation", "Alojamiento", "partial", 0.7, `Alojamiento superior al pedido: ${label.toLowerCase()}`, w));
+      else out.push(result("accommodation", "Alojamiento", diff === -1 ? "partial" : "mismatch", diff === -1 ? 0.4 : 0, `Alojamiento más sencillo: ${label.toLowerCase()}`, w));
+    }
+  }
+
+  // Transport (soft)
+  if (c.transport_mode) {
+    const modes = [...new Set(trip.transports.map((t) => t.transport_type))];
+    const wanted = TRANSPORT_TYPES[c.transport_mode].toLowerCase();
+    if (!modes.length) out.push(result("transport", "Transporte", "unknown", SCORE_TUNING.unknownFactor, "Transporte a convenir", w));
+    else if (modes.includes(c.transport_mode)) out.push(result("transport", "Transporte", "match", 1, `Viaje en ${wanted}`, w));
+    else out.push(result("transport", "Transporte", "mismatch", 0, `Viaje en ${modes.map((m) => TRANSPORT_TYPES[m].toLowerCase()).join(" y ")}, no en ${wanted}`, w));
+  }
+
+  // Meal plan (soft): more meals than requested is fine.
+  if (c.meal_plan) {
+    const plan = trip.meal_plan;
+    if (!plan) out.push(result("meal_plan", "Régimen", "unknown", SCORE_TUNING.unknownFactor, "Régimen de comidas a confirmar", w));
+    else {
+      const diff = MEAL_PLAN_KEYS.indexOf(plan) - MEAL_PLAN_KEYS.indexOf(c.meal_plan);
+      const label = MEAL_PLANS[plan].toLowerCase();
+      if (diff >= 0) out.push(result("meal_plan", "Régimen", "match", 1, diff === 0 ? MEAL_PLANS[plan] : `Incluye más comidas: ${label}`, w));
+      else out.push(result("meal_plan", "Régimen", diff === -1 ? "partial" : "mismatch", diff === -1 ? 0.4 : 0, `Menos comidas: ${label}`, w));
+    }
+  }
+
+  // Requested activities (soft, text relevance over activities and services)
+  if (c.activities) {
+    const { factor, matched } = textRelevance(c.activities, activitiesDocument(trip));
+    out.push(
+      result(
+        "activities", "Actividades",
+        factor >= 0.6 ? "match" : factor > 0 ? "partial" : "mismatch",
+        factor,
+        factor >= 0.6 ? `Incluye ${c.activities}` : matched.length ? `Coincidencia parcial con «${c.activities}»` : `No incluye ${c.activities}`,
+        w,
+      ),
+    );
+  }
+
+  // Availability: only evaluated for a known group size.
+  if (c.participants) {
+    const places = trip.available_places;
+    if (trip.availability_status === "sold_out") out.push(result("availability", "Disponibilidad", "mismatch", 0, "Sin plazas disponibles", w));
+    else if (places !== null && places < c.participants) out.push(result("availability", "Disponibilidad", "mismatch", 0, `Solo quedan ${places} plazas`, w));
+    else if (trip.availability_status === "on_request") out.push(result("availability", "Disponibilidad", "partial", 0.6, "Disponibilidad bajo petición al proveedor", w));
+    else if (trip.availability_status === "limited") out.push(result("availability", "Disponibilidad", "partial", 0.8, places !== null ? `Últimas plazas (${places})` : "Últimas plazas", w));
+    else out.push(result("availability", "Disponibilidad", "match", 1, "Plazas disponibles", w));
+  }
+
   // Origin (soft)
   if (c.origin) {
     const o = normalizeText(c.origin);
@@ -182,7 +259,8 @@ export function scoreTrip(trip: TripSummary, c: SearchCriteria, opts: ScoreOptio
   const totalWeight = out.reduce((s, r) => s + r.weight, 0);
   const points = out.reduce((s, r) => s + r.weight * r.factor, 0);
   const score = totalWeight > 0 ? Math.round((points / totalWeight) * 100) : null;
-  const exact = !out.some((r) => r.status === "mismatch" && HARD_CRITERIA.has(r.key));
+  // A named destination is decisive: another place in the same region is an alternative, not an exact match.
+  const exact = !out.some((r) => (r.status === "mismatch" && HARD_CRITERIA.has(r.key)) || (r.key === "destination" && r.status === "partial"));
   const differences = out.filter((r) => r.status === "mismatch" || (r.status === "partial" && HARD_CRITERIA.has(r.key))).map((r) => r.detail);
 
   return { trip, score, criteria: out, quote, exact, differences };
@@ -192,6 +270,7 @@ export function scoreTrip(trip: TripSummary, c: SearchCriteria, opts: ScoreOptio
 export function hasCriteria(c: SearchCriteria): boolean {
   return Boolean(
     c.group_type || c.participants || c.origin || c.destination_region || c.destination || c.season ||
-      c.month || c.duration_days || c.budget_max || c.interests.length || c.keywords,
+      c.month || c.date_from || c.duration_days || c.budget_max || c.interests.length || c.keywords ||
+      c.accommodation_level || c.transport_mode || c.meal_plan || c.activities,
   );
 }

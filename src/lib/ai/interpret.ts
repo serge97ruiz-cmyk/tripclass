@@ -14,7 +14,7 @@ export interface Interpretation {
 
 const QUESTIONS: Partial<Record<InterpretableField, string>> = {
   participants: "¿Cuántas personas viajaríais aproximadamente?",
-  group_type: "¿Qué tipo de grupo sois (centro educativo, empresa, asociación, amigos…)?",
+  group_type: "¿Qué tipo de grupo sois (colegio, asociación, club deportivo, empresa, familias, mayores…)?",
   budget_max: "¿Cuál es vuestro presupuesto máximo por persona?",
   duration_days: "¿Cuántos días os gustaría que durase el viaje?",
   season: "¿En qué fechas o temporada queréis viajar?",
@@ -33,7 +33,7 @@ export function missingFields(c: SearchCriteria): InterpretableField[] {
     destination_region: !!(c.destination_region || c.destination),
     destination: !!(c.destination_region || c.destination),
     duration_days: !!c.duration_days,
-    season: !!(c.season || c.month),
+    season: !!(c.season || c.month || c.date_from),
     budget_max: !!c.budget_max,
     interests: c.interests.length > 0,
   };
@@ -52,6 +52,15 @@ export function groundNumbers(ai: AiInterpretation, text: string): { value: AiIn
   if (value.participants !== null && !numbers.has(value.participants)) {
     value.participants = null;
     dropped.push("participants");
+  }
+  if (value.date_from !== null) {
+    // Exact dates must come from the text (the day number at least).
+    const day = Number(value.date_from.slice(8, 10));
+    if (!numbers.has(day)) {
+      value.date_from = null;
+      value.date_to = null;
+      dropped.push("date_from");
+    }
   }
   if (value.budget_max !== null && !numbers.has(value.budget_max)) {
     // Allow per-person budgets derived from an explicit group total.
@@ -73,7 +82,14 @@ function fromAi(ai: AiInterpretation): SearchCriteria {
     destination: ai.destination ?? undefined,
     duration_days: ai.duration_days ?? undefined,
     season: ai.season ?? undefined,
+    month: ai.month ?? (ai.date_from ? Number(ai.date_from.slice(5, 7)) : undefined),
+    date_from: ai.date_from ?? undefined,
+    date_to: ai.date_to ?? undefined,
     budget_max: ai.budget_max ?? undefined,
+    accommodation_level: ai.accommodation_level ?? undefined,
+    transport_mode: ai.transport_mode ?? undefined,
+    meal_plan: ai.meal_plan ?? undefined,
+    activities: ai.activities ?? undefined,
     interests: ai.interests,
     special_needs: ai.special_needs,
     keywords: ai.keywords ?? undefined,
@@ -87,6 +103,8 @@ function buildQuestions(missing: InterpretableField[], aiQuestions: string[] = [
 
 export interface InterpretOptions {
   places: KnownPlace[];
+  /** Today (YYYY-MM-DD), to resolve dates without a year. */
+  today?: string;
   /** Override provider config (tests). `null` forces the heuristic parser. */
   openai?: OpenAIOptions | null;
 }
@@ -103,7 +121,7 @@ export async function interpretQuery(text: string, opts: InterpretOptions): Prom
 
   if (config) {
     try {
-      const raw = await requestInterpretation(text, config);
+      const raw = await requestInterpretation(text, config, opts.today);
       const { value, dropped } = groundNumbers(raw, text);
       if (dropped.length) warnings.push("Hemos descartado datos que no aparecían en tu descripción.");
       const criteria = fromAi(value);
@@ -116,7 +134,7 @@ export async function interpretQuery(text: string, opts: InterpretOptions): Prom
     }
   }
 
-  const h = parseQueryHeuristically(text, opts.places);
+  const h = parseQueryHeuristically(text, opts.places, opts.today);
   const criteria = searchCriteriaSchema.parse(h);
   const missing = missingFields(criteria);
   return { criteria, missing, questions: buildQuestions(missing), source: "heuristic", warnings };

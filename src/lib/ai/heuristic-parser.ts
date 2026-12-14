@@ -1,5 +1,6 @@
 import {
-  SPANISH_CITIES, type GroupType, type Interest, type Region, type Season, type SpecialNeed,
+  SPANISH_CITIES, type AccommodationLevel, type GroupType, type Interest, type MealPlan, type Region, type Season,
+  type SpecialNeed, type TransportType,
 } from "@/lib/domain/constants";
 import { normalizeText } from "@/lib/utils";
 
@@ -8,6 +9,8 @@ export interface KnownPlace {
   city: string;
   country: string;
   region: Region;
+  /** Wider area ("Andalucía", "Toscana"). */
+  area?: string | null;
 }
 
 export interface HeuristicResult {
@@ -19,7 +22,13 @@ export interface HeuristicResult {
   duration_days?: number;
   season?: Season;
   month?: number;
+  date_from?: string;
+  date_to?: string;
   budget_max?: number;
+  accommodation_level?: AccommodationLevel;
+  transport_mode?: TransportType;
+  meal_plan?: MealPlan;
+  activities?: string;
   interests: Interest[];
   special_needs: SpecialNeed[];
 }
@@ -105,13 +114,103 @@ function findSeason(t: string): { season?: Season; month?: number } {
   return {};
 }
 
+/** Order matters: the first rule that matches wins. */
 const GROUP_RULES: Array<[GroupType, RegExp]> = [
-  ["corporate", /\b(empresa|compania|corporativ\w*|incentivo|team building|convencion|equipo comercial|plantilla|empleados|trabajadores|congreso)\b/],
-  ["students", /\b(universidad|universitari\w*|fin de carrera|graduacion|facultad|erasmus|promocion|master)\b/],
-  ["educational", /\b(alumn[oa]s|colegio|instituto|ies|ceip|bachillerato|de eso|la eso|primaria|secundaria|fp|formacion profesional|ciclo formativo|escolar\w*|profesor\w*|centro educativo|curso escolar)\b/],
-  ["associations", /\b(asociacion|club|coro|coral|banda|orquesta|pena|hermandad|federacion|cofradia|agrupacion|jubilados|mayores)\b/],
-  ["private", /\b(amig[oa]s|familia|familias|despedida|cumpleanos|cuadrilla|primos)\b/],
+  ["professional", /\b(colegio (?:oficial )?(?:profesional|de (?:abogados|medicos|arquitectos|ingenieros|enfermeria|farmaceuticos|economistas))|asociacion (?:profesional|sectorial|empresarial)|organizacion profesional|camara de comercio|congreso|jornadas? profesional\w*|profesionales del sector)\b/],
+  ["corporate", /\b(empresa|compania|corporativ\w*|incentivo|team building|convencion|equipo comercial|plantilla|empleados|trabajadores)\b/],
+  ["university", /\b(universidad|universitari\w*|fin de carrera|graduacion|facultad|erasmus|promocion|master|departamento universitario)\b/],
+  ["school", /\b(alumn[oa]s|colegio|instituto|ies|ceip|bachillerato|de eso|la eso|primaria|secundaria|fp|formacion profesional|ciclo formativo|escolar\w*|profesor\w*|centro educativo|curso escolar)\b/],
+  ["sports", /\b(club (?:deportivo|de futbol|de baloncesto|de balonmano|de montana|de atletismo|ciclista|de natacion|de remo|de rugby|de tenis|de padel|de voleibol|de esqui)|equipo de \w+|deportistas|jugador(?:es|as)|torneo|federacion|escuela de futbol)\b/],
+  ["seniors", /\b(personas mayores|mayores|jubilad[oa]s|tercera edad|pensionistas|senior\w*|centro de dia|hogar del jubilado)\b/],
+  ["cultural", /\b(asociacion|club|coro|coral|banda|orquesta|pena|hermandad|cofradia|agrupacion|ateneo|casa regional)\b/],
+  ["family", /\b(familias|en familia|con (?:nuestros |los )?hij[oa]s|padres e hij[oa]s|primos)\b/],
+  ["friends", /\b(amig[oa]s|despedida|cumpleanos|cuadrilla|pandilla)\b/],
 ];
+
+const LEVEL_RULES: Array<[AccommodationLevel, RegExp]> = [
+  ["high", /\b((?:4|5) estrellas|lujo|calidad alta|alta calidad|gama alta|categoria superior|alojamiento superior)\b/],
+  ["mid", /\b(3 estrellas|calidad media|gama media|nivel medio|categoria media|alojamiento estandar|calidad estandar)\b/],
+  ["basic", /\b(albergues?|(?:1|2) estrellas|economic\w*|basico|low cost|sencillo)\b/],
+];
+
+const TRANSPORT_RULES: Array<[TransportType, RegExp]> = [
+  ["plane", /\b(avion|vuelos?|volar|volando)\b/],
+  ["train", /\b(tren|ave|alta velocidad)\b/],
+  ["bus", /\b(autocar|autobus|bus)\b/],
+  ["ferry", /\b(ferry)\b/],
+];
+
+const MEAL_RULES: Array<[MealPlan, RegExp]> = [
+  ["all_inclusive", /\b(todo incluido)\b/],
+  ["full_board", /\b(pension completa)\b/],
+  ["half_board", /\b(media pension)\b/],
+  ["room_only", /\b(solo alojamiento)\b/],
+  ["breakfast", /\b(alojamiento y desayuno|con desayuno|desayuno incluido)\b/],
+];
+
+const ACTIVITY_TERMS: Array<[string, RegExp]> = [
+  ["visitas guiadas", /\b(visitas? guiadas?|guias? oficial\w*|con guia)\b/],
+  ["excursiones", /\bexcursion\w*\b/],
+  ["museos", /\bmuseos?\b/],
+  ["senderismo", /\b(senderismo|rutas? a pie|trekking)\b/],
+  ["rafting", /\brafting\b/],
+  ["kayak", /\b(kayak|piragu\w*|canoa)\b/],
+  ["esquí", /\b(esqui|snowboard)\b/],
+  ["surf", /\bsurf\b/],
+  ["flamenco", /\bflamenco\b/],
+  ["cata de vinos", /\b(cata de vinos|bodegas?|enoturismo)\b/],
+  ["talleres", /\btaller\w*\b/],
+  ["espectáculos", /\b(espectaculos?|musical(?:es)?|teatro)\b/],
+  ["conciertos", /\bconciertos?\b/],
+  ["parque temático", /\bparques? tematicos?\b/],
+  ["paseo en barco", /\b(paseo en barco|crucero|barco)\b/],
+  ["team building", /\bteam building\b/],
+];
+
+const MONTH_NAMES: Record<string, number> = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8,
+  septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+};
+const MONTH_RE = Object.keys(MONTH_NAMES).join("|");
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function isoDate(year: number, month: number, day: number): string | undefined {
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return undefined;
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+/** Year for a day/month without year: the next occurrence from today. */
+function inferYear(month: number, day: number, today: string): number {
+  const year = Number(today.slice(0, 4));
+  return `${year}-${pad(month)}-${pad(day)}` >= today ? year : year + 1;
+}
+
+/**
+ * Explicit dates: "del 10 al 13 de octubre", "el 15 de abril de 2027",
+ * "10/10/2027". Dates without a year need `today` to be resolved.
+ */
+function findDates(t: string, today?: string): { date_from?: string; date_to?: string } {
+  let m = t.match(new RegExp(`\\bdel (\\d{1,2}) al (\\d{1,2}) de (${MONTH_RE})(?: de (\\d{4}))?`));
+  if (m) {
+    const month = MONTH_NAMES[m[3]];
+    const [d1, d2] = [Number(m[1]), Number(m[2])];
+    const year = m[4] ? Number(m[4]) : today ? inferYear(month, d1, today) : undefined;
+    if (!year) return {};
+    return { date_from: isoDate(year, month, d1), date_to: isoDate(year, month, d2) };
+  }
+  m = t.match(new RegExp(`\\b(\\d{1,2}) de (${MONTH_RE})(?: de (\\d{4}))?`));
+  if (m) {
+    const month = MONTH_NAMES[m[2]];
+    const day = Number(m[1]);
+    const year = m[3] ? Number(m[3]) : today ? inferYear(month, day, today) : undefined;
+    return year ? { date_from: isoDate(year, month, day) } : {};
+  }
+  const numeric = [...t.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/g)].map((x) => isoDate(Number(x[3]), Number(x[2]), Number(x[1])));
+  if (numeric[0]) return { date_from: numeric[0], date_to: numeric[1] };
+  return {};
+}
 
 const INTEREST_RULES: Array<[Interest, RegExp]> = [
   ["culture", /\b(cultur\w*|histori\w*|museos?|monumentos?|arte|patrimonio|arqueolog\w*)\b/],
@@ -158,13 +257,13 @@ function findOrigin(raw: string, t: string): string | undefined {
 function findDestination(t: string, places: KnownPlace[], origin?: string): KnownPlace | undefined {
   const o = origin ? normalizeText(origin) : undefined;
   const candidates = places.flatMap((p) => [
-    { p, name: normalizeText(p.city), kind: "city" as const },
-    { p, name: normalizeText(p.country), kind: "country" as const },
+    { p, name: normalizeText(p.city), label: p.city },
+    { p, name: normalizeText(p.country), label: p.country },
+    ...(p.area ? [{ p, name: normalizeText(p.area), label: p.area }] : []),
   ]);
   for (const c of candidates.sort((a, b) => b.name.length - a.name.length)) {
-    if (c.name.length < 4 || c.name === o) continue;
-    if (c.kind === "country" && c.name === "espana") continue;
-    if (new RegExp(`\\b${c.name.replace(/ /g, "\\s+")}\\b`).test(t)) return { ...c.p, city: c.kind === "city" ? c.p.city : c.p.country };
+    if (c.name.length < 4 || c.name === o || c.name === "espana") continue;
+    if (new RegExp(`\\b${c.name.replace(/ /g, "\\s+")}\\b`).test(t)) return { ...c.p, city: c.label };
   }
   return undefined;
 }
@@ -173,7 +272,7 @@ function findDestination(t: string, places: KnownPlace[], origin?: string): Know
  * Rule-based Spanish interpreter. Used when no AI provider is configured or
  * the AI call fails, so natural-language search always works.
  */
-export function parseQueryHeuristically(raw: string, places: KnownPlace[] = []): HeuristicResult {
+export function parseQueryHeuristically(raw: string, places: KnownPlace[] = [], today?: string): HeuristicResult {
   const t = prepareText(raw);
   const out: HeuristicResult = { interests: [], special_needs: [] };
 
@@ -182,6 +281,17 @@ export function parseQueryHeuristically(raw: string, places: KnownPlace[] = []):
   out.duration_days = findDuration(t);
   out.budget_max = findBudget(t, out.participants);
   Object.assign(out, findSeason(t));
+  Object.assign(out, findDates(t, today));
+  if (out.date_from && out.date_to && !out.duration_days) {
+    const days = Math.round((Date.parse(out.date_to) - Date.parse(out.date_from)) / 86400000) + 1;
+    if (days >= 1 && days <= 60) out.duration_days = days;
+  }
+  if (out.date_from && !out.season && !out.month) out.month = Number(out.date_from.slice(5, 7));
+  out.accommodation_level = LEVEL_RULES.find(([, re]) => re.test(t))?.[0];
+  out.transport_mode = TRANSPORT_RULES.find(([, re]) => re.test(t))?.[0];
+  out.meal_plan = MEAL_RULES.find(([, re]) => re.test(t))?.[0];
+  const acts = ACTIVITY_TERMS.filter(([, re]) => re.test(t)).map(([label]) => label);
+  if (acts.length) out.activities = acts.join(", ");
   out.origin = findOrigin(raw, t);
 
   const dest = findDestination(t, places, out.origin);

@@ -18,16 +18,21 @@ export interface QuoteContext {
   season?: Season;
   /** Reference date (YYYY-MM-DD). Rules that expired before it are ignored. */
   today: string;
+  /** Planned departure date (YYYY-MM-DD): only rules valid on that date apply. */
+  travelDate?: string;
 }
 
 export type PriceQuote =
   | {
       status: "estimate";
-      /** Base price per person of the applicable rule. */
+      /** Final price per person of the applicable rule (mandatory per-person extras included). */
       pricePerPerson: number;
-      /** Base price + mandatory supplements, per person (if participants known). */
+      /** Final price + mandatory per-group supplements spread per person. */
       pricePerPersonWithSupplements: number;
+      /** Mandatory supplements still to add (per group). */
       mandatorySupplements: Supplement[];
+      /** Mandatory supplements already included in the price. */
+      includedSupplements: Supplement[];
       optionalSupplements: Supplement[];
       /** Whether the price was computed for the group's size/season or is a generic "from". */
       matchedContext: boolean;
@@ -37,6 +42,10 @@ export type PriceQuote =
 
 function isCurrent(rule: PricingRule, today: string): boolean {
   return !rule.validity_end || rule.validity_end >= today;
+}
+
+function coversDate(rule: PricingRule, date: string): boolean {
+  return (!rule.validity_start || rule.validity_start <= date) && (!rule.validity_end || rule.validity_end >= date);
 }
 
 function seasonMatches(rule: PricingRule, season?: Season): boolean {
@@ -59,9 +68,13 @@ function supplementPerPerson(s: Supplement, participants?: number): number {
  * pricing rule applies, it returns status "consult".
  */
 export function quoteTrip(rules: PricingRule[], ctx: QuoteContext): PriceQuote {
-  const current = rules.filter((r) => isCurrent(r, ctx.today));
+  let current = rules.filter((r) => isCurrent(r, ctx.today));
   if (current.length === 0) {
     return { status: "consult", reason: rules.length ? "Tarifas vigentes pendientes de confirmar" : "Precio a consultar" };
+  }
+  if (ctx.travelDate) {
+    current = current.filter((r) => coversDate(r, ctx.travelDate!));
+    if (!current.length) return { status: "consult", reason: "Sin tarifa vigente para esas fechas" };
   }
 
   const exact = current.filter((r) => seasonMatches(r, ctx.season) && participantsMatch(r, ctx.participants));
@@ -79,7 +92,8 @@ export function quoteTrip(rules: PricingRule[], ctx: QuoteContext): PriceQuote {
   const pool = matchedContext ? exact : current;
   const rule = pool.reduce((best, r) => (r.price_per_person < best.price_per_person ? r : best));
 
-  const mandatory = rule.supplements.filter((s) => !s.optional);
+  const included = rule.supplements.filter((s) => s.included_in_price);
+  const mandatory = rule.supplements.filter((s) => !s.optional && !s.included_in_price);
   const optional = rule.supplements.filter((s) => s.optional);
   const divisor = ctx.participants ?? rule.participant_min;
   const extra = mandatory.reduce((sum, s) => sum + supplementPerPerson(s, divisor), 0);
@@ -89,17 +103,26 @@ export function quoteTrip(rules: PricingRule[], ctx: QuoteContext): PriceQuote {
     pricePerPerson: rule.price_per_person,
     pricePerPersonWithSupplements: Math.round((rule.price_per_person + extra) * 100) / 100,
     mandatorySupplements: mandatory,
+    includedSupplements: included,
     optionalSupplements: optional,
     matchedContext,
     rule,
   };
 }
 
-/** Lowest current price per person ("desde"), or null if none. */
+/**
+ * Lowest current final price per person ("desde"), including mandatory
+ * per-group supplements spread over the largest group of each tariff.
+ */
 export function lowestPrice(rules: PricingRule[], today: string): number | null {
   const current = rules.filter((r) => isCurrent(r, today));
   if (!current.length) return null;
-  return Math.min(...current.map((r) => r.price_per_person));
+  return Math.min(
+    ...current.map((r) => {
+      const group = r.supplements.filter((s) => !s.optional && !s.included_in_price && s.per === "group");
+      return Math.round((r.price_per_person + group.reduce((sum, s) => sum + s.amount / r.participant_max, 0)) * 100) / 100;
+    }),
+  );
 }
 
 /** Estimated group total (base + mandatory supplements). */

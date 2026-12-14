@@ -14,11 +14,12 @@
   --color-navy-900: #0b2545;
   --color-navy-950: #061730;
 
-  --color-accent-50: #e8f7f8;
-  --color-accent-100: #c9edf0;
-  --color-accent-500: #14a3b2;
-  --color-accent-600: #0e8896;
-  --color-accent-700: #0b6e7a;
+  /* Accent: a clear, trustworthy blue that sits next to the navy. */
+  --color-accent-50: #eef5ff;
+  --color-accent-100: #d9e8ff;
+  --color-accent-500: #2f6fde;
+  --color-accent-600: #1f5bc4;
+  --color-accent-700: #1a4a9e;
 
   /* Semantic */
   --color-background: #ffffff;
@@ -26,7 +27,7 @@
   --color-surface: #f4f6f9;
   --color-border: #e1e6ee;
   --color-muted: #5a6a80;
-  --color-ring: #14a3b2;
+  --color-ring: #2f6fde;
   --color-success: #15803d;
   --color-warning: #b45309;
   --color-danger: #b91c1c;

@@ -5,14 +5,12 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const eur = new Intl.NumberFormat("es-ES", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
+const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const eurCents = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Whole euros print without decimals (525 €); prices with cents keep them (391,65 €), never rounded up or down. */
 export function formatEUR(value: number): string {
-  return eur.format(value);
+  return Number.isInteger(Math.round(value * 100) / 100) ? eur.format(value) : eurCents.format(value);
 }
 
 export function formatDate(value: string | Date): string {

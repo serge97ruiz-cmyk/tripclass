@@ -2,8 +2,9 @@ import type { PriceQuote } from "@/lib/pricing/pricing";
 import { cn, formatEUR } from "@/lib/utils";
 
 /**
- * Price display. Prices are always labelled as orientative: they come from
- * the catalog's pricing rules and must be confirmed in a quote.
+ * Final price per person (provider cost + service margin, mandatory
+ * supplements included). It comes from the provider's tariff and is always
+ * subject to availability confirmation in the quote.
  */
 export function PriceTag({ quote, size = "md", className }: { quote: PriceQuote; size?: "md" | "lg"; className?: string }) {
   if (quote.status === "consult") {
@@ -16,12 +17,14 @@ export function PriceTag({ quote, size = "md", className }: { quote: PriceQuote;
   }
   return (
     <div className={className}>
-      <p className="text-xs text-muted">{quote.matchedContext ? "Precio orientativo" : "Desde · orientativo"}</p>
+      <p className="text-xs text-muted">{quote.matchedContext ? "Precio final por persona" : "Desde · precio final por persona"}</p>
       <p className={cn("font-bold text-navy-900", size === "lg" ? "text-3xl" : "text-xl")}>
         {formatEUR(quote.pricePerPersonWithSupplements)}
         <span className="ml-1 text-sm font-medium text-muted">/persona</span>
       </p>
-      {size === "lg" && <p className="text-xs text-muted">Pendiente de confirmar en presupuesto</p>}
+      <p className="text-xs leading-tight text-muted">
+        {size === "lg" ? "Gastos obligatorios incluidos. Sujeto a confirmación de disponibilidad." : "Gastos obligatorios incluidos"}
+      </p>
     </div>
   );
 }

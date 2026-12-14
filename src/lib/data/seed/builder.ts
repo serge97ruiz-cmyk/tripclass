@@ -1,7 +1,11 @@
-import type { AccommodationType, GroupType, Interest, Season, ServiceType, TransportType } from "@/lib/domain/constants";
-import type { PricingRule, Supplement, TripDetail } from "@/lib/domain/types";
+import type {
+  AccommodationLevel, AccommodationType, AvailabilityStatus, GroupType, Interest, MealPlan, Season, ServiceType, TransportType,
+} from "@/lib/domain/constants";
+import type { PriceHistoryEntry, PricingRule, Supplement, TripDetail } from "@/lib/domain/types";
+import { DEFAULT_MARGIN, priceRule } from "@/lib/pricing/margin";
 import { CATEGORIES, DESTINATIONS, categoryId, destinationId, destinationImages } from "./catalog";
 import { demoId } from "./ids";
+import { providerId, type ProviderKey } from "./providers";
 
 export interface TripSeed {
   slug: string;
@@ -23,8 +27,14 @@ export interface TripSeed {
   transports: Array<[type: TransportType, origin: string | null, destination: string | null, details: string]>;
   included: string[];
   excluded: string[];
-  /** Base price per person for the larger group tier. null = "a consultar". */
+  /** Provider COST per person for the larger group tier. null = "a consultar". */
   price: number | null;
+  /** Demo provider; defaults by region/category (see defaultProvider). */
+  provider?: ProviderKey;
+  meal?: MealPlan;
+  level?: AccommodationLevel;
+  availability?: AvailabilityStatus;
+  places?: number;
   peak?: { season: Season; delta: number };
   supplements?: Supplement[];
   tags: string[];
@@ -33,6 +43,8 @@ export interface TripSeed {
 }
 
 export const DEMO_TIMESTAMP = "2026-12-01T10:00:00.000Z";
+/** Earlier price check used to illustrate the price history. */
+export const DEMO_PREVIOUS_CHECK = "2026-10-15T09:00:00.000Z";
 export const DEMO_VALIDITY = { start: "2026-09-01", end: "2027-08-31" } as const;
 
 const DEFAULT_CONDITIONS =
@@ -46,6 +58,36 @@ function serviceType(name: string): ServiceType {
   if (/(entrada|forfait|ticket|pase)/.test(n)) return "tickets";
   if (/(asistencia|tel[eé]fono|24)/.test(n)) return "coordination";
   return "other";
+}
+
+function mealPlan(seed: TripSeed): MealPlan | null {
+  if (seed.meal) return seed.meal;
+  const f = seed.accommodation.features.join(" ").toLowerCase();
+  if (f.includes("todo incluido")) return "all_inclusive";
+  if (f.includes("pensión completa")) return "full_board";
+  if (f.includes("media pensión")) return "half_board";
+  if (f.includes("desayuno")) return "breakfast";
+  if (f.includes("solo alojamiento")) return "room_only";
+  return null;
+}
+
+function accommodationLevel(seed: TripSeed): AccommodationLevel | null {
+  if (seed.level) return seed.level;
+  const n = seed.accommodation.name;
+  if (/[45]\*|lujo|boutique/i.test(n)) return "high";
+  if (/3\*/.test(n)) return "mid";
+  if (["hostel", "camp", "residence"].includes(seed.accommodation.type)) return "basic";
+  return null;
+}
+
+function defaultProvider(seed: TripSeed, region: string): ProviderKey {
+  if (seed.provider) return seed.provider;
+  if (seed.category === "languages") return "idiomas";
+  if (seed.category === "adventure" || seed.category === "sport") return "aventura";
+  if (seed.category === "music") return "actividades";
+  if (seed.category === "beach") return "hoteles";
+  if (region !== "spain") return "europa";
+  return seed.groups.includes("corporate") ? "agencia" : "peninsular";
 }
 
 function pricingRules(seed: TripSeed, tripId: string): PricingRule[] {
@@ -65,17 +107,25 @@ function pricingRules(seed: TripSeed, tripId: string): PricingRule[] {
   for (const season of seed.seasons) {
     const delta = seed.peak?.season === season ? seed.peak.delta : 0;
     for (const [pmin, pmax, factor] of tiers) {
+      const cost = Math.round(seed.price * factor) + delta;
+      const priced = priceRule(cost, supplements, pmin, DEFAULT_MARGIN);
       rules.push({
         id: demoId("pricing", `${seed.slug}:${season}:${pmin}`),
         trip_id: tripId,
         season,
         participant_min: pmin,
         participant_max: pmax,
-        price_per_person: Math.round(seed.price * factor) + delta,
-        supplements,
+        price_per_person: priced.price_per_person,
+        supplements: priced.supplements,
         validity_start: DEMO_VALIDITY.start,
         validity_end: DEMO_VALIDITY.end,
         conditions: delta ? "Temporada alta" : null,
+        cost: {
+          cost_per_person: cost,
+          cost_supplements: supplements,
+          ...DEFAULT_MARGIN,
+          priced_at: DEMO_TIMESTAMP,
+        },
       });
     }
   }
@@ -110,8 +160,14 @@ export function buildTrip(seed: TripSeed): TripDetail {
     tags: ["DEMO", ...seed.tags],
     publication_status: "published",
     data_status: "demo",
-    source_type: "own",
-    provider_id: null,
+    source_type: "third_party",
+    provider_id: providerId(defaultProvider(seed, destination.region)),
+    external_ref: `DEMO-${seed.slug.toUpperCase()}`,
+    meal_plan: mealPlan(seed),
+    accommodation_level: accommodationLevel(seed),
+    availability_status: seed.availability ?? "available",
+    available_places: seed.places ?? null,
+    price_checked_at: DEMO_TIMESTAMP,
     created_at: DEMO_TIMESTAMP,
     updated_at: DEMO_TIMESTAMP,
     destination,
@@ -138,4 +194,37 @@ export function buildTrip(seed: TripSeed): TripDetail {
       ...seed.excluded.map((name, i) => ({ id: demoId("service", `${seed.slug}:out:${i}`), trip_id: id, name, description: null, service_type: serviceType(name), included: false })),
     ],
   };
+}
+
+/**
+ * Demo price history: every tariff gets its current record and a few offers
+ * also show an earlier, cheaper provider price (cost change).
+ */
+export function buildPriceHistory(trips: TripDetail[], withPrevious: ReadonlySet<string>): PriceHistoryEntry[] {
+  const out: PriceHistoryEntry[] = [];
+  for (const t of trips) {
+    for (const r of t.pricing_rules) {
+      if (!r.cost) continue;
+      const priced = priceRule(r.cost.cost_per_person, r.cost.cost_supplements, r.participant_min, DEFAULT_MARGIN);
+      const base = {
+        trip_id: t.id, season: r.season, participant_min: r.participant_min, participant_max: r.participant_max,
+        margin_percent: DEFAULT_MARGIN.margin_percent, margin_cap_per_person: DEFAULT_MARGIN.margin_cap_per_person,
+      };
+      if (withPrevious.has(t.slug)) {
+        const prevCost = Math.round(priced.package_cost * 0.96 * 100) / 100;
+        const prevPriced = priceRule(prevCost, [], 1, DEFAULT_MARGIN);
+        out.push({
+          ...base, id: demoId("history", `${r.id}:prev`), cost_per_person: prevCost,
+          final_price_per_person: prevPriced.price_per_person, reason: "created",
+          price_checked_at: DEMO_PREVIOUS_CHECK, recorded_at: DEMO_PREVIOUS_CHECK,
+        });
+      }
+      out.push({
+        ...base, id: demoId("history", r.id), cost_per_person: priced.package_cost,
+        final_price_per_person: priced.price_per_person, reason: withPrevious.has(t.slug) ? "cost_change" : "created",
+        price_checked_at: DEMO_TIMESTAMP, recorded_at: DEMO_TIMESTAMP,
+      });
+    }
+  }
+  return out;
 }

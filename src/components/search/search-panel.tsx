@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import {
+  ACCOMMODATION_LEVELS, ACCOMMODATION_LEVEL_KEYS, MEAL_PLANS, MEAL_PLAN_KEYS, TRANSPORT_TYPES, TRANSPORT_TYPE_KEYS,
   GROUP_TYPES, GROUP_TYPE_KEYS, INTERESTS, INTEREST_KEYS, REGIONS, REGION_KEYS, SEASONS, SEASON_KEYS,
   SPANISH_CITIES, SPECIAL_NEEDS, SPECIAL_NEED_KEYS,
 } from "@/lib/domain/constants";
@@ -12,10 +13,12 @@ import type { SearchCriteria } from "@/lib/domain/schemas";
 import { cn } from "@/lib/utils";
 
 const EXAMPLES = [
+  "Somos una asociación cultural de 35 personas de Soria. Queremos viajar tres días a Andalucía en octubre, con visitas guiadas, alojamiento de calidad media y un presupuesto máximo de 400 euros por persona.",
   "Somos 50 alumnos de Bachillerato de Soria. Queremos viajar cinco días por Europa en primavera, combinando cultura y ocio, con un presupuesto máximo de 650 euros por persona.",
   "Empresa de Madrid con 35 empleados. Buscamos un incentivo de 3 días con gastronomía y team building en otoño, unos 500 € por persona.",
-  "Club de montaña de 25 socios, fin de semana de aventura y naturaleza en el norte de España.",
+  "Club deportivo de 30 jugadores, torneo de fútbol de 3 días en la costa en abril, en autocar y pensión completa.",
 ];
+const EXAMPLE_LABELS = ["Asociación a Andalucía", "Instituto a Europa", "Incentivo de empresa", "Club deportivo"];
 
 type Mode = "natural" | "structured";
 
@@ -46,7 +49,7 @@ export function SearchPanel({ defaultMode = "natural", initial, initialQuery, co
 
       <form action="/resultados" method="get" role="tabpanel" aria-labelledby={`${id}-nl`} hidden={mode !== "natural"}>
         <label htmlFor={`${id}-q`} className="text-lg font-bold text-navy-900">Cuéntanos qué viaje estáis buscando</label>
-        <p className="mt-1 text-sm text-muted">Describe vuestro grupo, fechas, destino y presupuesto. Buscaremos en nuestro catálogo real.</p>
+        <p className="mt-1 text-sm text-muted">Tipo de grupo, número de personas, salida, destino, fechas, presupuesto, alojamiento, transporte, actividades… Buscamos entre las ofertas de nuestros proveedores.</p>
         <Textarea
           id={`${id}-q`}
           name="q"
@@ -62,12 +65,12 @@ export function SearchPanel({ defaultMode = "natural", initial, initialQuery, co
           <div className="flex flex-wrap gap-2" aria-label="Ejemplos">
             {EXAMPLES.map((ex, i) => (
               <button key={i} type="button" onClick={() => setQuery(ex)} className="rounded-full border border-border px-3 py-1 text-xs text-navy-800 hover:border-accent-500 hover:text-accent-700 cursor-pointer">
-                {["Instituto a Europa", "Incentivo de empresa", "Club de montaña"][i]}
+                {EXAMPLE_LABELS[i]}
               </button>
             ))}
           </div>
           <Button type="submit" variant="accent" size="lg" className="shrink-0">
-            <Sparkles aria-hidden /> Buscar viajes
+            <Sparkles aria-hidden /> Buscar ofertas
           </Button>
         </div>
       </form>
@@ -75,7 +78,7 @@ export function SearchPanel({ defaultMode = "natural", initial, initialQuery, co
       <form action="/resultados" method="get" role="tabpanel" aria-labelledby={`${id}-st`} hidden={mode !== "structured"}>
         <StructuredFields initial={initial} idPrefix={id} />
         <div className="mt-5 flex justify-end">
-          <Button type="submit" variant="accent" size="lg">Buscar viajes</Button>
+          <Button type="submit" variant="accent" size="lg">Buscar ofertas</Button>
         </div>
       </form>
     </div>
@@ -116,11 +119,20 @@ export function StructuredFields({ initial = {}, idPrefix }: { initial?: Partial
         <Input id={f("origin")} name="origin" list={f("cities")} maxLength={80} defaultValue={initial.origin ?? ""} placeholder="Ej.: Soria" autoComplete="address-level2" />
         <datalist id={f("cities")}>{SPANISH_CITIES.map((c) => <option key={c} value={c} />)}</datalist>
       </Field>
-      <Field id={f("region")} label="Destino preferido">
+      <Field id={f("region")} label="Zona de destino">
         <Select id={f("region")} name="destination_region" defaultValue={initial.destination_region ?? ""}>
-          <option value="">Cualquier destino</option>
+          <option value="">Cualquier zona</option>
           {REGION_KEYS.map((k) => <option key={k} value={k}>{REGIONS[k]}</option>)}
         </Select>
+      </Field>
+      <Field id={f("dest")} label="Destino concreto">
+        <Input id={f("dest")} name="destination" maxLength={80} defaultValue={initial.destination ?? ""} placeholder="Ej.: Andalucía, Roma…" />
+      </Field>
+      <Field id={f("from")} label="Fecha de salida">
+        <Input id={f("from")} name="date_from" type="date" defaultValue={initial.date_from ?? ""} />
+      </Field>
+      <Field id={f("to")} label="Fecha de regreso">
+        <Input id={f("to")} name="date_to" type="date" defaultValue={initial.date_to ?? ""} />
       </Field>
       <Field id={f("season")} label="Temporada">
         <Select id={f("season")} name="season" defaultValue={initial.season ?? ""}>
@@ -133,6 +145,27 @@ export function StructuredFields({ initial = {}, idPrefix }: { initial?: Partial
       </Field>
       <Field id={f("budget")} label="Presupuesto máx. por persona (€)">
         <Input id={f("budget")} name="budget_max" type="number" inputMode="numeric" min={1} max={100000} defaultValue={initial.budget_max ?? ""} placeholder="Ej.: 650" />
+      </Field>
+      <Field id={f("level")} label="Alojamiento">
+        <Select id={f("level")} name="accommodation_level" defaultValue={initial.accommodation_level ?? ""}>
+          <option value="">Indiferente</option>
+          {ACCOMMODATION_LEVEL_KEYS.map((k) => <option key={k} value={k}>{ACCOMMODATION_LEVELS[k]}</option>)}
+        </Select>
+      </Field>
+      <Field id={f("transport")} label="Transporte">
+        <Select id={f("transport")} name="transport_mode" defaultValue={initial.transport_mode ?? ""}>
+          <option value="">Indiferente</option>
+          {TRANSPORT_TYPE_KEYS.map((k) => <option key={k} value={k}>{TRANSPORT_TYPES[k]}</option>)}
+        </Select>
+      </Field>
+      <Field id={f("meal")} label="Régimen de comidas">
+        <Select id={f("meal")} name="meal_plan" defaultValue={initial.meal_plan ?? ""}>
+          <option value="">Indiferente</option>
+          {MEAL_PLAN_KEYS.map((k) => <option key={k} value={k}>{MEAL_PLANS[k]}</option>)}
+        </Select>
+      </Field>
+      <Field id={f("acts")} label="Actividades">
+        <Input id={f("acts")} name="activities" maxLength={200} defaultValue={initial.activities ?? ""} placeholder="Ej.: visitas guiadas, rafting" />
       </Field>
       <Field id={f("needs")} label="Necesidades especiales">
         <Select id={f("needs")} name="special_needs" defaultValue={initial.special_needs?.[0] ?? ""}>

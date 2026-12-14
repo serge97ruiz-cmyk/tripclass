@@ -11,12 +11,12 @@ describe("scoring", () => {
   it("gives 100 to a trip matching every criterion and explains why", () => {
     const roma = bySlug("roma-clasica-bachillerato");
     const s = scoreTrip(roma, criteria({
-      group_type: "educational", participants: 50, destination_region: "europe", duration_days: 5,
+      group_type: "school", participants: 50, destination_region: "europe", duration_days: 5,
       season: "autumn", budget_max: 650, interests: ["culture", "leisure"],
     }), { today: TODAY });
     expect(s.score).toBe(100);
     expect(s.exact).toBe(true);
-    expect(s.criteria.map((c) => c.key).sort()).toEqual(["budget", "destination", "duration", "group_type", "interests", "participants", "season"]);
+    expect(s.criteria.map((c) => c.key).sort()).toEqual(["availability", "budget", "destination", "duration", "group_type", "interests", "participants", "season"]);
     expect(s.criteria.every((c) => c.status === "match")).toBe(true);
   });
 
@@ -33,8 +33,8 @@ describe("scoring", () => {
   });
 
   it("marks a slightly higher price as partial within tolerance", () => {
-    // Roma 50 pax spring: 590 + 45 = 635 €
-    const s = scoreTrip(bySlug("roma-clasica-bachillerato"), criteria({ budget_max: 600, participants: 50, season: "spring" }), { today: TODAY });
+    // Roma 50 pax spring: coste 590 + 45 = 635 € → precio final 635 + 5 % = 666,75 €
+    const s = scoreTrip(bySlug("roma-clasica-bachillerato"), criteria({ budget_max: 620, participants: 50, season: "spring" }), { today: TODAY });
     const budget = s.criteria.find((c) => c.key === "budget")!;
     expect(budget.status).toBe("partial");
     expect(s.exact).toBe(true);
@@ -58,7 +58,7 @@ describe("scoring", () => {
 describe("ranking", () => {
   it("returns European cultural trips for the reference school query", () => {
     const r = rankTrips(trips, criteria({
-      group_type: "educational", participants: 50, origin: "Soria", destination_region: "europe",
+      group_type: "school", participants: 50, origin: "Soria", destination_region: "europe",
       duration_days: 5, season: "spring", budget_max: 650, interests: ["culture", "leisure"],
     }), { today: TODAY });
     expect(r.exact.length).toBeGreaterThan(0);
@@ -82,8 +82,8 @@ describe("ranking", () => {
   });
 
   it("summarises criteria in Spanish", () => {
-    expect(summarizeCriteria(criteria({ group_type: "educational", participants: 50, destination_region: "europe", budget_max: 650 })).replace(/\u00a0/g, " "))
-      .toBe("Centro educativo · 50 participantes · Europa · hasta 650 €/persona");
+    expect(summarizeCriteria(criteria({ group_type: "school", participants: 50, destination_region: "europe", budget_max: 650 })).replace(/\u00a0/g, " "))
+      .toBe("Colegio o instituto · 50 participantes · Europa · hasta 650 €/persona");
   });
 });
 
@@ -91,12 +91,12 @@ describe("catalog filters", () => {
   const f = (v: Record<string, unknown>) => catalogFiltersSchema.parse(v);
 
   it("filters by region, category and group type", () => {
-    const res = filterCatalog(trips, f({ region: "spain", category: "adventure", group_type: "educational" }), TODAY);
+    const res = filterCatalog(trips, f({ region: "spain", category: "adventure", group_type: "school" }), TODAY);
     expect(res.length).toBeGreaterThan(0);
     for (const r of res) {
       expect(r.trip.destination.region).toBe("spain");
       expect([r.trip.category.slug, ...r.trip.interests]).toContain("adventure");
-      expect(r.trip.recommended_group_types).toContain("educational");
+      expect(r.trip.recommended_group_types).toContain("school");
     }
   });
 

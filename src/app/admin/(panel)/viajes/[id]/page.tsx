@@ -12,16 +12,17 @@ export default async function EditTripPage({ params, searchParams }: { params: P
   const { guardado } = await searchParams;
   if (!UUID.test(id)) notFound();
   const repo = await getRepository();
-  const [trip, categories, destinations] = await Promise.all([repo.getTripById(id), repo.listCategories(), repo.listDestinations()]);
+  const [trip, categories, destinations, providers, margin] = await Promise.all([repo.getTripById(id), repo.listCategories(), repo.listDestinations(), repo.listProviders(), repo.getMarginSettings()]);
   if (!trip) notFound();
   return (
     <div className="mx-auto max-w-5xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Editar: {trip.name}</h1>
+        <Link href={`/admin/precios?oferta=${trip.id}`} className="text-sm font-medium text-accent-700 underline">Historial de precios</Link>
         {trip.publication_status === "published" && <Link href={`/viajes/${trip.slug}`} className="text-sm font-medium text-accent-700 underline" target="_blank">Ver ficha pública</Link>}
       </div>
       {/* key forces a fresh editor state after saving */}
-      <TripEditor key={trip.updated_at} trip={trip} categories={categories} destinations={destinations} savedNotice={guardado === "1"} />
+      <TripEditor key={trip.updated_at} trip={trip} categories={categories} destinations={destinations} providers={providers} margin={margin} savedNotice={guardado === "1"} />
     </div>
   );
 }

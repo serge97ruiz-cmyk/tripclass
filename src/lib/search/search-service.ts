@@ -47,7 +47,8 @@ export function rankTrips(
   criteria: SearchCriteria,
   opts: ScoreOptions & { sort?: SortOption },
 ): RankedResults {
-  const scored = trips.map((t) => scoreTrip(t, criteria, opts));
+  // Sold-out offers are never proposed.
+  const scored = trips.filter((t) => t.availability_status !== "sold_out").map((t) => scoreTrip(t, criteria, opts));
   const sort = opts.sort ?? "relevance";
   const exact = sortScored(scored.filter((s) => s.exact), sort);
   const alternatives = hasCriteria(criteria)
@@ -61,6 +62,7 @@ export function rankTrips(
 export function filterCatalog(trips: TripSummary[], f: CatalogFilters, today: string): ScoredTrip[] {
   const items: ScoredTrip[] = [];
   for (const trip of trips) {
+    if (trip.availability_status === "sold_out") continue;
     if (f.region && trip.destination.region !== f.region) continue;
     if (f.category && trip.category.slug !== f.category && !trip.interests.includes(f.category)) continue;
     if (f.group_type && !trip.recommended_group_types.includes(f.group_type)) continue;
@@ -74,7 +76,7 @@ export function filterCatalog(trips: TripSummary[], f: CatalogFilters, today: st
     }
     let score: number | null = null;
     if (f.q) {
-      const doc = [trip.name, trip.short_description, trip.tags.join(" "), trip.destination.city, trip.destination.country, trip.category.name].join(" ");
+      const doc = [trip.name, trip.short_description, trip.tags.join(" "), trip.destination.city, trip.destination.country, trip.destination.area ?? "", trip.category.name].join(" ");
       const direct = normalizeText(doc).includes(normalizeText(f.q));
       const { factor } = textRelevance(f.q, doc);
       if (!direct && factor === 0) continue;

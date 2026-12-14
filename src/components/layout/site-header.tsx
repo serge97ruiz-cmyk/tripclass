@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Logo } from "./logo";
 
 const NAV = [
-  { href: "/viajes", label: "Viajes" },
+  { href: "/viajes", label: "Ofertas" },
   { href: "/como-funciona", label: "Cómo funciona" },
   { href: "/contacto", label: "Contacto" },
 ];

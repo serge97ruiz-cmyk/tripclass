@@ -2,9 +2,11 @@
 
 > **Tu grupo. Vuestro viaje. Nuestra búsqueda.**
 
-TripClass es un SaaS de búsqueda inteligente de viajes organizados para grupos: centros educativos, estudiantes, asociaciones, empresas y grupos privados. El usuario describe su viaje (con filtros o en lenguaje natural) y TripClass busca en el **catálogo real** de la base de datos, puntúa cada viaje de forma explicable, propone alternativas y permite solicitar presupuesto. Un panel de administración gestiona catálogo, tarifas y solicitudes.
+TripClass es una plataforma de **búsqueda inteligente de ofertas de viajes para grupos** de distintos proveedores (agencias, mayoristas, operadores turísticos, alojamientos, transporte, actividades y guías). Está pensada para colegios e institutos, universidades, asociaciones culturales, clubes deportivos, empresas, organizaciones profesionales, grupos de amigos, familias, personas mayores y otros colectivos, con España como mercado inicial.
 
-El MVP **no** incluye pagos, reservas ni contratación: todos los precios son orientativos y se confirman en un presupuesto personalizado.
+El usuario describe su viaje (en lenguaje natural o con filtros) y TripClass interpreta tipo de grupo, participantes, salida, destino, fechas, duración, presupuesto, alojamiento, transporte, régimen, actividades y necesidades; puntúa cada oferta de forma explicable, la ordena por **adecuación** (no solo por precio), muestra el **precio final** por persona y permite comparar hasta tres ofertas y pedir presupuesto. El panel de administración gestiona proveedores, ofertas, costes de origen, márgenes, vigencias, historial de precios y solicitudes.
+
+Esta fase **no** incluye pagos ni reservas. Los precios se calculan a partir de la tarifa del proveedor y están sujetos a confirmación de disponibilidad. Proveedores, márgenes y formato de feed: [docs/proveedores.md](docs/proveedores.md).
 
 ---
 
@@ -105,7 +107,9 @@ La aplicación **no usa** la `service_role` key de Supabase: todas las operacion
    ```bash
    npx supabase db push
    ```
-   Opción B: copia el contenido de `supabase/migrations/20261213000000_init.sql` en el *SQL Editor* y ejecútalo.
+   Opción B: ejecuta en el *SQL Editor*, en orden, `supabase/migrations/20261213000000_init.sql` y `supabase/migrations/20261214000000_providers_offers_margins.sql`.
+
+   > **Si ya tenías la base de datos de la primera versión**, aplica solo la segunda migración. Convierte los tipos de grupo antiguos, crea proveedores, márgenes, costes e historial, y toma los precios existentes como coste (margen 0). Después entra en **Admin → Márgenes** y pulsa «Guardar márgenes y recalcular precios» para aplicar el 5 % / 150 €.
 3. (Opcional) Carga los datos de demostración ejecutando `supabase/seed.sql` en el *SQL Editor* (o `npx supabase db reset` en local, que aplica migraciones + seed).
 4. En *Project Settings → API* copia la URL y la clave publicable a `.env.local`.
 5. En *Authentication → Providers* deja activado Email. Para un panel interno se recomienda **desactivar el registro público** (*Allow new users to sign up*) y crear los usuarios desde el dashboard.
@@ -179,17 +183,21 @@ supabase/
 
 ## Estructura de la base de datos
 
-Definida en `supabase/migrations/20261213000000_init.sql`.
+Definida en `supabase/migrations/20261213000000_init.sql` y ampliada en `20261214000000_providers_offers_margins.sql` (proveedores, ofertas y márgenes).
 
 | Tabla | Contenido | Notas |
 | --- | --- | --- |
 | `profiles` | Rol (`admin`/`public`) y nombre por usuario de `auth.users` | Creado por trigger al registrarse |
-| `providers` | Proveedores externos | Preparado para viajes de terceros |
+| `providers` | Proveedores: tipo, integración (manual/feed/api), estado del acuerdo, contacto, `is_demo` | Solo administradores |
 | `categories` | 9 categorías (cultura, ocio, aventura…) | |
-| `destinations` | País, ciudad, región, imágenes | Único por país+ciudad |
+| `destinations` | País, ciudad, zona (p. ej. Andalucía), región, imágenes | Único por país+ciudad |
 | `trips` | Viaje: textos, duración, mín./máx. participantes, tipos de grupo, intereses, temporadas, ciudades de salida, itinerario (jsonb), incluye/no incluye, condiciones, `publication_status`, `data_status` (demo/pending/verified), `source_type` (own/third_party) + `provider_id` | Índices GIN en arrays; checks de rangos; terceros requieren proveedor |
 | `activities`, `accommodations`, `transports`, `services` | Hijos del viaje con `position` | `on delete cascade` |
-| `pricing_rules` | Precio por persona según temporada, rango de participantes, vigencia; `supplements` jsonb (por persona/grupo, obligatorio/opcional) | Checks de coherencia |
+| `trips` (oferta) | Además: `external_ref`, `meal_plan`, `accommodation_level`, `availability_status`, `available_places`, `price_checked_at` | Único (`provider_id`, `external_ref`) |
+| `pricing_rules` | **Precio final** por persona según temporada, participantes y vigencia; `supplements` jsonb ya con margen | Lectura pública si la oferta está publicada |
+| `pricing_rule_costs` | Coste de origen del proveedor, suplementos de coste y margen aplicado por tarifa | Solo administradores |
+| `margin_settings` | Porcentaje y máximo por persona (fila única, 5 % / 150 €) | Solo administradores |
+| `offer_price_history` | Historial: coste, margen, precio final, motivo y fecha de consulta | Solo administradores |
 | `inquiries` | Solicitudes: contacto, grupo, fechas, presupuesto, viaje de interés, estado, notas internas | `privacy_accepted` debe ser `true` |
 
 **RLS (resumen)**
@@ -202,11 +210,11 @@ Definida en `supabase/migrations/20261213000000_init.sql`.
 
 ## Búsqueda, puntuación y tarifas
 
-**Criterios** (`searchCriteriaSchema`): tipo de grupo, participantes, ciudad de salida, destino/región, temporada o mes, duración, presupuesto máximo por persona, intereses, necesidades especiales y palabras clave.
+**Criterios** (`searchCriteriaSchema`): tipo de grupo, participantes, ciudad de salida, destino (ciudad, país o zona como «Andalucía») o región, fechas de salida y regreso, mes o temporada, duración, presupuesto máximo por persona, nivel de alojamiento, transporte, régimen de comidas, actividades, intereses, necesidades especiales y palabras clave.
 
-**Puntuación explicable** (`lib/search/scoring.ts`, pesos en `src/config/search.ts`): destino 15, intereses 20, presupuesto 20, tipo de grupo 15, participantes 15, duración 10, temporada 5, salida 5, palabras clave 10. La nota se normaliza solo sobre los criterios indicados por el usuario, y cada viaje muestra el desglose («¿Por qué este viaje?»). Los criterios **duros** (destino, presupuesto, participantes, tipo de grupo) separan los resultados **exactos** de las **alternativas**, que se muestran con sus diferencias (p. ej. «Supera el presupuesto en 40 €»).
+**Puntuación explicable** (`lib/search/scoring.ts`, pesos en `src/config/search.ts`): destino, intereses, presupuesto, tipo de grupo, participantes, duración, temporada, salida, alojamiento, transporte, régimen, actividades, disponibilidad y palabras clave. La nota se normaliza solo sobre los criterios indicados, y cada oferta muestra el desglose («¿Por qué esta oferta?»). Los criterios **duros** separan los resultados **exactos** de las **alternativas**, que se muestran con sus diferencias. Si se pide un destino concreto, las ofertas de otro destino pasan a alternativas. Las ofertas sin plazas no se proponen.
 
-**Tarifas** (`lib/pricing/pricing.ts`): se elige la regla vigente que coincide con temporada y nº de participantes (la más específica y barata); se suman suplementos obligatorios y se listan los opcionales. Si no hay regla aplicable, se muestra **«Consultar»** con el motivo. Todo precio se etiqueta como **orientativo, pendiente de confirmar en presupuesto**.
+**Tarifas** (`lib/pricing/pricing.ts`): se elige la regla vigente para las fechas, temporada y nº de participantes; los suplementos obligatorios por persona ya están dentro del precio final; los obligatorios por grupo se suman y los opcionales se listan aparte. Si no hay tarifa vigente, se muestra **«Consultar»** con el motivo. Margen: ver [docs/proveedores.md](docs/proveedores.md#márgenes).
 
 ---
 
@@ -262,7 +270,7 @@ Crea una base de datos temporal en un PostgreSQL local (`PGHOST`, `PGUSER`…), 
 
 ## Datos de demostración
 
-`src/lib/data/seed/` contiene 26 viajes coherentes (España, Europa, África, América y Asia) con itinerario, actividades, alojamiento, transporte, servicios y tarifas por temporada/tamaño de grupo. Todos están marcados `data_status = 'demo'`, llevan la etiqueta **DEMO** visible y un aviso en la ficha. Los IDs son deterministas, así que `supabase/seed.sql` es reproducible (`npm run db:seed-sql`). Las imágenes provienen de Unsplash (licencia Unsplash) por URL.
+`src/lib/data/seed/` contiene 8 **proveedores ficticios** (marcados «(DEMO)», `is_demo = true`) y 32 ofertas coherentes (España, Europa, África, América y Asia) con itinerario, actividades, alojamiento, transporte, servicios y tarifas por temporada/tamaño de grupo. Todas están marcadas `data_status = 'demo'`, llevan la etiqueta **DEMO** visible y un aviso en la ficha. Los importes de las semillas son **costes** ficticios; el precio final se calcula con el margen por defecto. Los IDs son deterministas, así que `supabase/seed.sql` es reproducible (`npm run db:seed-sql`). Las imágenes provienen de Unsplash (licencia Unsplash) por URL.
 
 Antes de lanzar en producción: borra o despublica los viajes demo y carga datos verificados (`data_status = 'verified'`).
 
@@ -277,5 +285,7 @@ Antes de lanzar en producción: borra o despublica los viajes demo y carga datos
 - **Textos legales** (`/privacidad`, `/aviso-legal`) son provisionales y deben revisarse con un asesor.
 - **Notificaciones**: las solicitudes no envían email todavía (siguiente paso: Resend/Postmark desde una Server Action o un webhook de base de datos).
 - **Búsqueda semántica**: preparada la arquitectura; añadir embeddings con `pgvector` cuando el catálogo lo justifique.
-- **Proveedores externos**: el modelo (`providers`, `source_type`, `provider_id`) está listo; falta el conector de importación.
-- Fuera del alcance del MVP: pagos, reservas y contratación.
+- **Proveedores**: no hay ningún proveedor real conectado. Los 8 proveedores y sus ofertas son ficticios. La importación de feed JSON funciona; la integración por API está preparada pero sin adaptadores (hace falta un acuerdo y credenciales oficiales de cada proveedor).
+- **Disponibilidad**: la disponibilidad y el precio son los de la última consulta al proveedor (`price_checked_at`); no se consultan en tiempo real. **Admin → Vigencias** avisa de tarifas caducadas y precios con más de 30 días.
+- **Modo demo**: los cambios del panel (ofertas, márgenes, importaciones) se guardan en memoria y se pierden al reiniciar el servidor; con Supabase son persistentes.
+- Fuera del alcance de esta fase: pagos, reservas y contratación.

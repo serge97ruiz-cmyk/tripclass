@@ -8,14 +8,19 @@
  */
 export const SCORE_WEIGHTS = {
   destination: 15,
-  interests: 20,
+  interests: 15,
   budget: 20,
   group_type: 15,
   participants: 15,
   duration: 10,
   season: 5,
   origin: 5,
-  keywords: 10,
+  accommodation: 5,
+  transport: 5,
+  meal_plan: 5,
+  activities: 10,
+  availability: 5,
+  keywords: 5,
 } as const;
 export type ScoreCriterion = keyof typeof SCORE_WEIGHTS;
 export type ScoreWeights = Record<ScoreCriterion, number>;

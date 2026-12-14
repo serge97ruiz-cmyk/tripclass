@@ -1,6 +1,6 @@
 import type { TripSeed } from "./builder";
 
-const BASE_IN = ["Seguro de viaje y responsabilidad civil", "Coordinador TripClass durante todo el viaje", "Asistencia telefónica 24 h"];
+const BASE_IN = ["Seguro de viaje y responsabilidad civil", "Coordinador del proveedor durante todo el viaje", "Asistencia telefónica 24 h"];
 const BASE_OUT = ["Gastos personales y extras", "Cualquier servicio no indicado como incluido"];
 const FLY_OUT = [...BASE_OUT, "Equipaje facturado adicional"];
 const BIG_ES = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Bilbao", "Málaga"];
@@ -8,7 +8,7 @@ const BIG_ES = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Bilbao", "Málaga
 export const TRIP_SEEDS: TripSeed[] = [
   {
     slug: "roma-clasica-bachillerato", name: "Roma clásica para Bachillerato", dest: "roma", category: "culture", interests: ["leisure"],
-    groups: ["educational", "students"], min: 30, max: 60, days: 5, seasons: ["spring", "autumn"], departures: [...BIG_ES, "Zaragoza", "Valladolid"],
+    groups: ["school", "university"], min: 30, max: 60, days: 5, seasons: ["spring", "autumn"], departures: [...BIG_ES, "Zaragoza", "Valladolid"],
     short: "Coliseo, Foro, Vaticano y la Roma barroca con guías en español y tiempo libre para el grupo.",
     description: "Un viaje diseñado para alumnos de Bachillerato que combina las visitas imprescindibles de la Roma antigua y renacentista con momentos de ocio por el centro histórico. Los guías adaptan las explicaciones al currículo de Historia del Arte y Latín, y el alojamiento céntrico permite moverse a pie por la mayor parte de la ciudad.",
     itinerary: [["Llegada a Roma", "Vuelo, traslado al hotel y paseo de orientación por Piazza Navona y el Panteón."], ["Roma imperial", "Coliseo, Foro Romano y Palatino con guía oficial."], ["Ciudad del Vaticano", "Museos Vaticanos, Capilla Sixtina y basílica de San Pedro."], ["Roma barroca y Trastevere", "Fontana di Trevi, Plaza de España y tarde libre en el Trastevere."], ["Regreso", "Mañana libre y traslado al aeropuerto."]],
@@ -20,7 +20,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "paris-cultura-y-parque-tematico", name: "París: museos y parque temático", dest: "paris", category: "culture", interests: ["leisure"],
-    groups: ["educational", "students", "private"], min: 30, max: 55, days: 5, seasons: ["spring", "autumn", "winter"], departures: BIG_ES,
+    groups: ["school", "university", "friends", "family"], min: 30, max: 55, days: 5, seasons: ["spring", "autumn", "winter"], departures: BIG_ES,
     short: "Louvre, Torre Eiffel, crucero por el Sena y una jornada completa en un parque temático.",
     description: "La combinación perfecta de cultura y diversión. Tres días de París monumental con guías y una jornada completa de parque temático, con traslados incluidos. Ideal para 4.º de ESO y Bachillerato.",
     itinerary: [["Llegada a París", "Traslado al hotel y subida a Montmartre."], ["París monumental", "Notre-Dame (exterior), Barrio Latino y crucero por el Sena."], ["Museo del Louvre", "Visita guiada y tarde en la Torre Eiffel."], ["Parque temático", "Jornada completa con entradas de un día."], ["Regreso", "Mañana en Le Marais y vuelo de vuelta."]],
@@ -32,7 +32,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "londres-inmersion-ingles", name: "Londres: inmersión en inglés", dest: "londres", category: "languages", interests: ["culture"],
-    groups: ["educational", "students"], min: 20, max: 45, days: 7, seasons: ["spring", "summer"], departures: ["Madrid", "Barcelona", "Bilbao", "Valencia"],
+    groups: ["school", "university"], min: 20, max: 45, days: 7, seasons: ["spring", "summer"], departures: ["Madrid", "Barcelona", "Bilbao", "Valencia"],
     short: "Clases de inglés por la mañana en escuela acreditada y visitas culturales por la tarde.",
     description: "Programa de una semana con 15 horas de clase en escuela acreditada, test de nivel y certificado de asistencia. Por las tardes, visitas a los grandes museos gratuitos de Londres y actividades en inglés con monitores nativos.",
     itinerary: [["Llegada", "Recepción y traslado a la residencia."], ["Clases y Westminster", "Test de nivel y paseo por Westminster."], ["Clases y British Museum", "Visita con actividad didáctica en inglés."], ["Clases y Camden", "Tarde de mercado y cultura urbana."], ["Clases y Greenwich", "Meridiano y Museo Marítimo."], ["Excursión a Oxford", "Jornada completa con guía."], ["Regreso", "Entrega de certificados y vuelo."]],
@@ -44,7 +44,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "dublin-curso-ingles-familias", name: "Dublín: curso de inglés con familias", dest: "dublin", category: "languages", interests: ["culture", "adventure"],
-    groups: ["educational", "students"], min: 15, max: 40, days: 10, seasons: ["summer"], departures: ["Madrid", "Barcelona", "Bilbao", "Santiago de Compostela"],
+    groups: ["school", "university"], min: 15, max: 40, days: 10, seasons: ["summer"], departures: ["Madrid", "Barcelona", "Bilbao", "Santiago de Compostela"],
     short: "Diez días de inglés con alojamiento en familias anfitrionas y excursiones por Irlanda.",
     description: "Curso intensivo para alumnos de 12 a 17 años con alojamiento en familias seleccionadas, 20 horas de clase y un programa de actividades que incluye excursiones a Glendalough y a la costa de Howth.",
     itinerary: [["Llegada", "Recogida y presentación con las familias."], ["Primer día de clase", "Test de nivel y tour por Dublín."], ["Clases y Trinity College", "Visita a la biblioteca histórica."], ["Clases y deportes gaélicos", "Taller de hurling."], ["Excursión a Glendalough", "Montañas de Wicklow."], ["Día en familia", "Actividades con la familia anfitriona."], ["Clases y museos", "Museo Nacional de Arqueología."], ["Clases y Howth", "Ruta costera."], ["Último día de clase", "Entrega de certificados y despedida."], ["Regreso", "Traslado al aeropuerto."]],
@@ -56,7 +56,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "amsterdam-bruselas-brujas", name: "Ámsterdam, Bruselas y Brujas", dest: "amsterdam", category: "combined", interests: ["culture", "leisure"],
-    groups: ["educational", "students", "associations"], min: 25, max: 50, days: 6, seasons: ["spring", "autumn"], departures: BIG_ES,
+    groups: ["school", "university", "cultural"], min: 25, max: 50, days: 6, seasons: ["spring", "autumn"], departures: BIG_ES,
     short: "Tres ciudades de los Países Bajos y Bélgica en un viaje combinado con autocar privado.",
     description: "Recorrido por Ámsterdam, la medieval Brujas y Bruselas, capital europea, con visita al Parlamento Europeo (sujeta a disponibilidad). Autocar privado durante todo el circuito.",
     itinerary: [["Llegada a Ámsterdam", "Paseo por los canales."], ["Ámsterdam", "Casa de Ana Frank (exterior) y Rijksmuseum."], ["Molinos y Volendam", "Excursión a los pueblos tradicionales."], ["Brujas", "Traslado y visita del centro medieval."], ["Bruselas", "Grand Place, Atomium y barrio europeo."], ["Regreso", "Vuelo desde Bruselas."]],
@@ -68,7 +68,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "praga-viena-budapest", name: "Ruta imperial: Praga, Viena y Budapest", dest: "praga", category: "combined", interests: ["culture", "music"],
-    groups: ["students", "associations", "private"], min: 20, max: 45, days: 8, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Barcelona", "Valencia"],
+    groups: ["university", "cultural", "friends", "seniors"], min: 20, max: 45, days: 8, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Barcelona", "Valencia"],
     short: "Tres capitales centroeuropeas con concierto clásico en Viena y crucero por el Danubio.",
     description: "El gran clásico de los viajes de fin de carrera y asociaciones culturales: tres capitales imperiales conectadas en tren y autocar, con concierto de música clásica en Viena y cena con crucero por el Danubio en Budapest.",
     itinerary: [["Llegada a Praga", "Paseo por la Ciudad Vieja."], ["Praga", "Castillo, Malá Strana y Puente de Carlos."], ["Hacia Viena", "Traslado en tren."], ["Viena", "Schönbrunn y concierto por la noche."], ["Viena", "Ring, Hofburg y tarde libre."], ["Hacia Budapest", "Traslado y paseo por Buda."], ["Budapest", "Parlamento, baños termales y crucero nocturno."], ["Regreso", "Vuelo desde Budapest."]],
@@ -80,7 +80,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "berlin-historia-siglo-xx", name: "Berlín: historia del siglo XX", dest: "berlin", category: "culture",
-    groups: ["educational", "students"], min: 25, max: 55, days: 5, seasons: ["spring", "autumn", "winter"], departures: BIG_ES,
+    groups: ["school", "university"], min: 25, max: 55, days: 5, seasons: ["spring", "autumn", "winter"], departures: BIG_ES,
     short: "Muro, Guerra Fría y memoria histórica con guías especializados y visita a Potsdam.",
     description: "Un viaje de estudios centrado en la historia del siglo XX: el Muro, la Guerra Fría y la reunificación. Incluye visita al memorial de Sachsenhausen con guía especializado y una jornada en Potsdam.",
     itinerary: [["Llegada", "Puerta de Brandeburgo y Reichstag."], ["Berlín dividido", "East Side Gallery, Checkpoint Charlie y Museo del Muro."], ["Memoria", "Memorial de Sachsenhausen con guía especializado."], ["Potsdam", "Palacios de Sanssouci y Conferencia de Potsdam."], ["Regreso", "Isla de los Museos y vuelo."]],
@@ -92,7 +92,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "lisboa-oporto-en-autocar", name: "Lisboa y Oporto en autocar", dest: "lisboa", category: "culture", interests: ["leisure", "gastronomy"],
-    groups: ["educational", "associations", "private"], min: 20, max: 55, days: 5, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Salamanca", "Badajoz", "Sevilla", "Valladolid", "Cáceres", "Santiago de Compostela"],
+    groups: ["school", "cultural", "friends", "seniors", "university"], min: 20, max: 55, days: 5, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Salamanca", "Badajoz", "Sevilla", "Valladolid", "Cáceres", "Santiago de Compostela"],
     short: "Las dos grandes ciudades portuguesas sin coger un avión, con Sintra y un crucero por el Duero.",
     description: "Un viaje asequible y cercano: autocar privado desde la ciudad de origen, tres noches en Lisboa con excursión a Sintra y una noche en Oporto con crucero por el Duero y visita a una bodega.",
     itinerary: [["Viaje a Lisboa", "Salida en autocar y llegada por la tarde."], ["Lisboa", "Belém, Alfama y tranvía 28."], ["Sintra y Cascais", "Palacio da Pena y costa."], ["Oporto", "Traslado, Ribeira y crucero de los seis puentes."], ["Regreso", "Bodega en Gaia y vuelta en autocar."]],
@@ -104,7 +104,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "florencia-toscana-arte-y-sabores", name: "Florencia y Toscana: arte y sabores", dest: "florencia", category: "gastronomy", interests: ["culture"],
-    groups: ["associations", "private", "corporate"], min: 15, max: 35, days: 6, seasons: ["spring", "autumn"], departures: ["Madrid", "Barcelona"],
+    groups: ["cultural", "friends", "corporate", "seniors"], min: 15, max: 35, days: 6, seasons: ["spring", "autumn"], departures: ["Madrid", "Barcelona"],
     short: "Renacimiento, pueblos medievales y bodegas del Chianti con taller de cocina toscana.",
     description: "Pensado para asociaciones culturales y grupos de adultos: Uffizi y Duomo, San Gimignano y Siena, y una jornada en el Chianti con taller de pasta fresca y comida en una finca.",
     itinerary: [["Llegada", "Paseo por el centro de Florencia."], ["Florencia renacentista", "Galería Uffizi y Duomo."], ["Siena y San Gimignano", "Excursión en autocar."], ["Chianti", "Taller de cocina y comida en una finca."], ["Pisa y Lucca", "Excursión de día completo."], ["Regreso", "Mercado de San Lorenzo y vuelo."]],
@@ -116,7 +116,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "pirineo-multiaventura", name: "Pirineo multiaventura", dest: "jaca", category: "adventure", interests: ["sport"],
-    groups: ["educational", "associations", "private"], min: 20, max: 80, days: 5, seasons: ["spring", "summer"], departures: ["Zaragoza", "Madrid", "Barcelona", "Pamplona", "Logroño", "Soria", "Huesca"],
+    groups: ["school", "cultural", "friends", "sports", "family"], min: 20, max: 80, days: 5, seasons: ["spring", "summer"], departures: ["Zaragoza", "Madrid", "Barcelona", "Pamplona", "Logroño", "Soria", "Huesca"],
     short: "Rafting, barranquismo, escalada y senderismo con monitores titulados en el Pirineo aragonés.",
     description: "Cinco días de aventura en plena naturaleza para grupos escolares y juveniles. Todas las actividades se realizan con monitores titulados, material homologado y ratios adaptadas a la edad.",
     itinerary: [["Llegada a Jaca", "Instalación en el albergue y juegos de presentación."], ["Agua", "Rafting en el río Gállego."], ["Roca", "Escalada y tirolina."], ["Montaña", "Ruta de senderismo por el valle de Ordesa."], ["Regreso", "Barranquismo iniciación y vuelta en autocar."]],
@@ -128,7 +128,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "asturias-picos-de-europa", name: "Asturias: Picos de Europa y Sella", dest: "cangas", category: "adventure", interests: ["culture", "gastronomy"],
-    groups: ["educational", "private", "associations"], min: 25, max: 70, days: 4, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Valladolid", "León", "Oviedo", "Bilbao", "Burgos"],
+    groups: ["school", "friends", "cultural", "sports"], min: 25, max: 70, days: 4, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Valladolid", "León", "Oviedo", "Bilbao", "Burgos"],
     short: "Lagos de Covadonga, descenso del Sella en canoa y la Asturias rural.",
     description: "Naturaleza atlántica para grupos: ruta por los Lagos de Covadonga, descenso del Sella en canoa con monitores y visita a una quesería tradicional.",
     itinerary: [["Llegada", "Instalación y paseo por Cangas de Onís."], ["Covadonga", "Santuario y ruta de los lagos."], ["Sella", "Descenso en canoa y tarde de juegos."], ["Regreso", "Quesería tradicional y vuelta."]],
@@ -140,7 +140,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "sierra-nevada-semana-blanca", name: "Semana blanca en Sierra Nevada", dest: "sierra-nevada", category: "sport", interests: ["adventure"],
-    groups: ["educational", "students", "associations"], min: 30, max: 90, days: 5, seasons: ["winter"], departures: ["Madrid", "Sevilla", "Málaga", "Córdoba", "Murcia", "Valencia", "Jaén"],
+    groups: ["school", "university", "cultural", "sports"], min: 30, max: 90, days: 5, seasons: ["winter"], departures: ["Madrid", "Sevilla", "Málaga", "Córdoba", "Murcia", "Valencia", "Jaén"],
     short: "Forfait, clases de esquí o snowboard y alquiler de material en la estación andaluza.",
     description: "Programa de esquí para grupos escolares y clubes: 4 días de forfait, 12 horas de clase por niveles con escuela oficial y alquiler de equipo completo.",
     itinerary: [["Llegada", "Instalación y entrega de material."], ["Esquí", "Clases por niveles (3 h) y práctica libre."], ["Esquí", "Clases y actividad de après-ski."], ["Esquí", "Clases y competición amistosa."], ["Regreso", "Mañana de esquí y vuelta."]],
@@ -152,7 +152,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "mallorca-fin-de-carrera", name: "Mallorca fin de carrera", dest: "palma", category: "beach", interests: ["leisure", "sport"],
-    groups: ["students", "private"], min: 20, max: 150, days: 6, seasons: ["spring", "summer"], departures: ["Madrid", "Barcelona", "Valencia", "Bilbao", "Sevilla", "Zaragoza"],
+    groups: ["university", "friends"], min: 20, max: 150, days: 6, seasons: ["spring", "summer"], departures: ["Madrid", "Barcelona", "Valencia", "Bilbao", "Sevilla", "Zaragoza"],
     short: "Playa, catamarán, kayak y fiestas para celebrar el fin de carrera o la graduación.",
     description: "El viaje de fin de carrera por excelencia: hotel con piscina cerca de la playa, excursión en catamarán con comida, kayak por las calas y entradas a eventos para el grupo.",
     itinerary: [["Llegada", "Vuelo, hotel y fiesta de bienvenida."], ["Playa", "Día libre en la playa."], ["Catamarán", "Excursión con comida y baño en calas."], ["Kayak", "Ruta por la costa y tarde libre."], ["Palma", "Catedral, casco antiguo y cena de grupo."], ["Regreso", "Vuelo de vuelta."]],
@@ -164,7 +164,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "salou-parque-tematico", name: "Salou y parque temático", dest: "salou", category: "leisure", interests: ["beach"],
-    groups: ["educational", "students"], min: 30, max: 120, days: 4, seasons: ["spring", "summer"], departures: ["Madrid", "Zaragoza", "Valencia", "Barcelona", "Soria", "Logroño", "Teruel", "Lleida"],
+    groups: ["school", "university", "family"], min: 30, max: 120, days: 4, seasons: ["spring", "summer"], departures: ["Madrid", "Zaragoza", "Valencia", "Barcelona", "Soria", "Logroño", "Teruel", "Lleida"],
     short: "Dos días de parque temático y playa en la Costa Dorada, ideal para final de curso.",
     description: "Un clásico de final de curso para Primaria y ESO: dos días de entradas al parque temático, hotel con piscina en Salou y tiempo de playa con monitores.",
     itinerary: [["Llegada", "Autocar, hotel y playa."], ["Parque temático", "Día completo."], ["Parque temático", "Segundo día y espectáculo nocturno."], ["Regreso", "Mañana de playa y vuelta."]],
@@ -176,7 +176,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "andalucia-monumental", name: "Andalucía monumental: Sevilla, Córdoba y Granada", dest: "sevilla", category: "culture", interests: ["combined", "gastronomy"],
-    groups: ["educational", "associations", "private"], min: 25, max: 55, days: 6, seasons: ["spring", "autumn", "winter"], departures: ["Madrid", "Valencia", "Barcelona", "Bilbao", "Valladolid", "Zaragoza"],
+    groups: ["school", "cultural", "friends", "seniors"], min: 25, max: 55, days: 6, seasons: ["spring", "autumn", "winter"], departures: ["Madrid", "Valencia", "Barcelona", "Bilbao", "Valladolid", "Zaragoza"],
     short: "Alcázar, Mezquita y Alhambra con guías oficiales y espectáculo flamenco.",
     description: "El gran circuito andaluz para conocer el legado de al-Ándalus: Real Alcázar y catedral de Sevilla, Mezquita-Catedral de Córdoba y la Alhambra de Granada, con un espectáculo flamenco incluido.",
     itinerary: [["Llegada a Sevilla", "Plaza de España y parque de María Luisa."], ["Sevilla", "Real Alcázar, catedral y barrio de Santa Cruz."], ["Córdoba", "Mezquita-Catedral y judería."], ["Granada", "Traslado y Albaicín al atardecer."], ["Alhambra", "Visita guiada y espectáculo flamenco."], ["Regreso", "Mañana libre y vuelta."]],
@@ -188,7 +188,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "madrid-museos-y-musical", name: "Madrid: museos y musical", dest: "madrid", category: "culture", interests: ["music", "leisure"],
-    groups: ["educational", "associations", "private"], min: 20, max: 60, days: 3, seasons: ["spring", "summer", "autumn", "winter"], departures: ["Valladolid", "Salamanca", "Toledo", "Zaragoza", "Soria", "Burgos", "Cuenca", "Valencia"],
+    groups: ["school", "cultural", "friends", "seniors"], min: 20, max: 60, days: 3, seasons: ["spring", "summer", "autumn", "winter"], departures: ["Valladolid", "Salamanca", "Toledo", "Zaragoza", "Soria", "Burgos", "Cuenca", "Valencia"],
     short: "Prado, Reina Sofía, Madrid de los Austrias y un gran musical en la Gran Vía.",
     description: "Escapada de tres días a Madrid con visitas guiadas al Prado y al Reina Sofía, ruta por el Madrid de los Austrias y entradas para un musical de la Gran Vía.",
     itinerary: [["Llegada", "Madrid de los Austrias y Palacio Real (exterior)."], ["Museos", "Prado y Reina Sofía; musical por la noche."], ["Regreso", "Retiro y vuelta."]],
@@ -200,7 +200,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "barcelona-gaudi-y-ciencia", name: "Barcelona: Gaudí y ciencia", dest: "barcelona", category: "culture", interests: ["leisure", "languages"],
-    groups: ["educational"], min: 25, max: 60, days: 4, seasons: ["spring", "summer", "autumn", "winter"], departures: ["Madrid", "Zaragoza", "Valencia", "Bilbao", "Lleida", "Huesca", "Soria"],
+    groups: ["school"], min: 25, max: 60, days: 4, seasons: ["spring", "summer", "autumn", "winter"], departures: ["Madrid", "Zaragoza", "Valencia", "Bilbao", "Lleida", "Huesca", "Soria"],
     short: "Sagrada Familia, Park Güell, CosmoCaixa y talleres científicos para grupos escolares.",
     description: "Programa educativo que une arte y ciencia: modernismo de Gaudí, museo de la ciencia con talleres para el grupo y paseo por el puerto olímpico.",
     itinerary: [["Llegada", "Barrio Gótico y Ramblas."], ["Gaudí", "Sagrada Familia y Park Güell."], ["Ciencia", "CosmoCaixa con taller y Montjuïc."], ["Regreso", "Puerto olímpico y vuelta."]],
@@ -212,7 +212,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "tenerife-volcanes-y-cetaceos", name: "Tenerife: volcanes y cetáceos", dest: "tenerife", category: "adventure", interests: ["beach"],
-    groups: ["educational", "private", "corporate"], min: 20, max: 60, days: 5, seasons: ["autumn", "winter", "spring"], departures: ["Madrid", "Barcelona", "Sevilla", "Bilbao", "Valencia"],
+    groups: ["school", "friends", "corporate", "family"], min: 20, max: 60, days: 5, seasons: ["autumn", "winter", "spring"], departures: ["Madrid", "Barcelona", "Sevilla", "Bilbao", "Valencia"],
     short: "Teide, avistamiento de cetáceos y naturaleza volcánica con clima suave en pleno invierno.",
     description: "Ciencias naturales en directo: Parque Nacional del Teide con guía geólogo, avistamiento responsable de cetáceos y ruta por la laurisilva de Anaga.",
     itinerary: [["Llegada", "Vuelo y hotel en el sur."], ["Teide", "Parque Nacional con guía."], ["Cetáceos", "Avistamiento en barco y tarde de playa."], ["Anaga", "Ruta por la laurisilva."], ["Regreso", "La Laguna y vuelo."]],
@@ -224,7 +224,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "san-sebastian-gastronomia-empresas", name: "San Sebastián gastronómico para empresas", dest: "san-sebastian", category: "gastronomy", interests: ["leisure"],
-    groups: ["corporate", "private", "associations"], min: 10, max: 60, days: 3, seasons: ["spring", "summer", "autumn", "winter"], departures: [],
+    groups: ["corporate", "friends", "cultural", "professional"], min: 10, max: 60, days: 3, seasons: ["spring", "summer", "autumn", "winter"], departures: [],
     short: "Taller de cocina en sociedad gastronómica, ruta de pintxos y actividad de equipo en la bahía.",
     description: "Encuentro de empresa o incentivo con la gastronomía vasca como eje: taller de cocina en sociedad gastronómica, ruta de pintxos guiada y actividad náutica de team building en La Concha.",
     itinerary: [["Llegada", "Bienvenida y ruta de pintxos por la Parte Vieja."], ["Team building", "Regata en la bahía y taller de cocina con comida."], ["Regreso", "Monte Igueldo y despedida."]],
@@ -236,7 +236,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "valencia-team-building-mediterraneo", name: "Valencia: team building mediterráneo", dest: "valencia", category: "leisure", interests: ["sport", "gastronomy"],
-    groups: ["corporate", "associations"], min: 15, max: 120, days: 3, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Barcelona"],
+    groups: ["corporate", "cultural", "professional"], min: 15, max: 120, days: 3, seasons: ["spring", "summer", "autumn"], departures: ["Madrid", "Barcelona"],
     short: "Regata en el puerto, paella en la Albufera y Ciudad de las Artes y las Ciencias.",
     description: "Programa corporativo con jornada de trabajo opcional, regata por equipos en la Marina, taller de paella en la Albufera y visita a la Ciudad de las Artes y las Ciencias.",
     itinerary: [["Llegada", "AVE, hotel y cena de bienvenida."], ["Equipo", "Regata por equipos y taller de paella en la Albufera."], ["Regreso", "Ciudad de las Artes y las Ciencias y vuelta."]],
@@ -248,7 +248,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "marrakech-incentivo-desierto", name: "Marrakech: incentivo y noche en el desierto", dest: "marrakech", category: "combined", interests: ["adventure", "gastronomy", "culture"],
-    groups: ["corporate", "private"], min: 15, max: 80, days: 5, seasons: ["autumn", "winter", "spring"], departures: ["Madrid", "Barcelona", "Málaga"],
+    groups: ["corporate", "friends"], min: 15, max: 80, days: 5, seasons: ["autumn", "winter", "spring"], departures: ["Madrid", "Barcelona", "Málaga"],
     short: "Riad, zocos, quads y cena con noche en campamento en el desierto de Agafay.",
     description: "Viaje de incentivo con experiencias exclusivas: alojamiento en riad, visita guiada por la medina, actividad en quad y cena bajo las estrellas con noche en campamento de lujo en Agafay.",
     itinerary: [["Llegada", "Riad y cena de bienvenida."], ["Medina", "Zocos, madraza y jardines Majorelle."], ["Agafay", "Quads, cena y noche en campamento."], ["Atlas", "Valle del Ourika y comida bereber."], ["Regreso", "Mañana libre y vuelo."]],
@@ -260,7 +260,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "nueva-york-graduacion", name: "Nueva York: viaje de graduación", dest: "nueva-york", category: "culture", interests: ["music", "leisure"],
-    groups: ["students", "private"], min: 15, max: 40, days: 7, seasons: ["spring", "autumn", "winter"], departures: ["Madrid", "Barcelona"],
+    groups: ["university", "friends"], min: 15, max: 40, days: 7, seasons: ["spring", "autumn", "winter"], departures: ["Madrid", "Barcelona"],
     short: "Manhattan, Broadway, Brooklyn y los grandes museos para celebrar la graduación.",
     description: "Una semana en Nueva York con alojamiento en Manhattan, entradas a un musical de Broadway, mirador panorámico, ferry a la Estatua de la Libertad y visitas guiadas a Harlem y Brooklyn.",
     itinerary: [["Llegada", "Vuelo y Times Square."], ["Midtown", "Mirador, Quinta Avenida y Central Park."], ["Downtown", "Ferry a la Estatua de la Libertad y memorial 11-S."], ["Brooklyn", "Puente de Brooklyn y DUMBO; Broadway por la noche."], ["Museos", "MET o MoMA y Harlem."], ["Día libre", "Compras y despedida."], ["Regreso", "Vuelo nocturno."]],
@@ -272,7 +272,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "costa-rica-naturaleza-voluntariado", name: "Costa Rica: naturaleza y voluntariado", dest: "costa-rica", category: "adventure", interests: ["languages"],
-    groups: ["students", "associations"], min: 12, max: 30, days: 12, seasons: ["summer"], departures: ["Madrid"],
+    groups: ["university", "cultural"], min: 12, max: 30, days: 12, seasons: ["summer"], departures: ["Madrid"],
     short: "Volcanes, selva y un proyecto de conservación de tortugas para universitarios y asociaciones.",
     description: "Experiencia transformadora de doce días que combina naturaleza (Arenal, Monteverde, Tortuguero) con cuatro jornadas de voluntariado en un proyecto de conservación de tortugas marinas.",
     itinerary: [["Llegada a San José", "Traslado al hotel."], ["Arenal", "Volcán y aguas termales."], ["Arenal", "Puentes colgantes."], ["Monteverde", "Bosque nuboso."], ["Monteverde", "Tirolinas y fauna nocturna."], ["Tortuguero", "Traslado por canales."], ["Voluntariado", "Patrullas de playa."], ["Voluntariado", "Vivero de tortugas."], ["Voluntariado", "Educación ambiental."], ["Voluntariado", "Censo y limpieza de playa."], ["San José", "Regreso a la capital."], ["Regreso", "Vuelo a España."]],
@@ -284,7 +284,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "edimburgo-festival-musica", name: "Edimburgo: festival de música y artes", dest: "edimburgo", category: "music", interests: ["culture", "languages"],
-    groups: ["associations", "students"], min: 20, max: 50, days: 5, seasons: ["summer"], departures: ["Madrid", "Barcelona", "Bilbao"],
+    groups: ["cultural", "university"], min: 20, max: 50, days: 5, seasons: ["summer"], departures: ["Madrid", "Barcelona", "Bilbao"],
     short: "Agosto en Edimburgo: espectáculos del festival, castillo y Highlands para coros, bandas y grupos culturales.",
     description: "Pensado para coros, bandas y asociaciones musicales: entradas a espectáculos del festival internacional, posibilidad de actuación del grupo (sujeta a confirmación) y excursión a las Highlands.",
     itinerary: [["Llegada", "Royal Mile."], ["Festival", "Espectáculos y castillo de Edimburgo."], ["Highlands", "Excursión de día completo."], ["Festival", "Actuación del grupo (si se confirma) y espectáculo de noche."], ["Regreso", "Vuelo."]],
@@ -296,7 +296,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "viena-encuentro-coral", name: "Viena: encuentro coral y conciertos", dest: "viena", category: "music", interests: ["culture"],
-    groups: ["associations", "educational"], min: 20, max: 60, days: 5, seasons: ["spring", "autumn", "winter"], departures: ["Madrid", "Barcelona", "Valencia"],
+    groups: ["cultural", "school"], min: 20, max: 60, days: 5, seasons: ["spring", "autumn", "winter"], departures: ["Madrid", "Barcelona", "Valencia"],
     short: "Concierto en iglesia histórica, ensayo con director local y la Viena de Mozart.",
     description: "Para coros, orquestas juveniles y conservatorios: concierto del grupo en una iglesia histórica (sujeto a confirmación), taller con director vienés y asistencia a un concierto en un auditorio de referencia.",
     itinerary: [["Llegada", "Ring y Ópera (exterior)."], ["Música", "Taller con director y Casa de Mozart."], ["Concierto", "Actuación del grupo en iglesia histórica."], ["Schönbrunn", "Palacio y concierto por la noche."], ["Regreso", "Mercado Naschmarkt y vuelo."]],
@@ -308,7 +308,7 @@ export const TRIP_SEEDS: TripSeed[] = [
   },
   {
     slug: "japon-cultura-y-tecnologia", name: "Japón: cultura y tecnología", dest: "tokio", category: "culture", interests: ["gastronomy", "combined"],
-    groups: ["students", "private"], min: 12, max: 30, days: 10, seasons: ["spring", "autumn"], departures: ["Madrid", "Barcelona"],
+    groups: ["university", "friends"], min: 12, max: 30, days: 10, seasons: ["spring", "autumn"], departures: ["Madrid", "Barcelona"],
     short: "Tokio, Kioto y Nara con tren bala, templos, gastronomía y la vanguardia tecnológica.",
     description: "Viaje de gran recorrido para grupos universitarios y privados. Tarifas pendientes de publicar: solicita presupuesto y te enviaremos una propuesta personalizada.",
     itinerary: [["Llegada a Tokio", "Traslado y Shinjuku."], ["Tokio tradicional", "Asakusa y Ueno."], ["Tokio moderno", "Shibuya, Akihabara y museo de innovación."], ["Nikko", "Excursión a los santuarios."], ["Hacia Kioto", "Tren bala."], ["Kioto", "Fushimi Inari y Gion."], ["Nara", "Templos y parque."], ["Kioto", "Arashiyama y ceremonia del té."], ["Osaka", "Gastronomía callejera."], ["Regreso", "Vuelo desde Osaka."]],
@@ -317,5 +317,94 @@ export const TRIP_SEEDS: TripSeed[] = [
     transports: [["plane", "Madrid / Barcelona", "Tokio", "Vuelo con escala; regreso desde Osaka."], ["train", "Tokio", "Kioto", "Pase de tren."]],
     included: [...BASE_IN, "Vuelos", "Alojamiento y desayuno", "Pase de tren"], excluded: [...FLY_OUT, "Comidas"],
     price: null, tags: ["Gran viaje", "Universitarios"],
+  },
+  /* ---- Ofertas añadidas en el reposicionamiento (2026-12): nuevos colectivos ---- */
+  {
+    slug: "sevilla-cordoba-escapada-cultural", name: "Sevilla y Córdoba: escapada cultural de 3 días", dest: "sevilla", category: "culture", interests: ["gastronomy"],
+    groups: ["cultural", "seniors", "friends", "professional"], min: 20, max: 55, days: 3, seasons: ["autumn", "winter", "spring"],
+    departures: ["Madrid", "Soria", "Zaragoza", "Valladolid", "Toledo", "Ciudad Real"],
+    short: "Real Alcázar, catedral de Sevilla y Mezquita-Catedral de Córdoba con visitas guiadas y hotel céntrico.",
+    description: "Escapada pensada para asociaciones culturales y grupos de adultos que quieren conocer lo esencial de la Andalucía monumental sin prisas. Incluye autocar privado desde el punto de salida, hotel de calidad media en el centro de Sevilla en media pensión y guías oficiales en todas las visitas.",
+    itinerary: [["Viaje y Sevilla", "Salida en autocar, llegada a Sevilla y paseo guiado por Santa Cruz al atardecer."], ["Sevilla monumental", "Visitas guiadas al Real Alcázar y a la catedral con la Giralda; tarde en la plaza de España."], ["Córdoba y regreso", "Visita guiada a la Mezquita-Catedral y la judería de Córdoba; regreso en autocar."]],
+    activities: [["Visita guiada al Real Alcázar", "Con guía oficial y entradas reservadas."], ["Visita guiada a la catedral y la Giralda", "Con guía oficial."], ["Visita guiada a la Mezquita-Catedral de Córdoba", "Incluye judería."], ["Paseo por el barrio de Santa Cruz", "Visita guiada al atardecer."]],
+    accommodation: { name: "Hotel 3* centro de Sevilla (demo)", type: "hotel", capacity: 60, features: ["Media pensión", "Habitaciones dobles", "Ascensor"] },
+    transports: [["bus", "Ciudad de salida", "Sevilla", "Autocar privado durante todo el viaje."]],
+    included: [...BASE_IN, "Autocar privado", "Hotel 3* en media pensión", "Guías oficiales en todas las visitas", "Entradas al Alcázar, catedral y Mezquita-Catedral"],
+    excluded: [...BASE_OUT, "Bebidas en las comidas"],
+    price: 340, tags: ["Asociaciones", "Andalucía", "Visitas guiadas"], provider: "peninsular", places: 50,
+    supplements: [
+      { name: "Tasa turística y auriculares para las visitas", amount: 6, per: "person", optional: false },
+      { name: "Habitación individual", amount: 70, per: "person", optional: true },
+    ],
+  },
+  {
+    slug: "sevilla-con-calma-mayores", name: "Sevilla con calma: cultura y flamenco", dest: "sevilla", category: "culture", interests: ["music"],
+    groups: ["seniors", "cultural"], min: 15, max: 40, days: 3, seasons: ["autumn", "winter", "spring"], departures: ["Madrid"],
+    short: "Ritmo tranquilo, hotel 4* con ascensor, pensión completa y un espectáculo de flamenco. Tren desde Madrid.",
+    description: "Programa para grupos de personas mayores con tiempos de descanso, visitas guiadas cortas y traslados en autocar a la puerta de cada monumento. Tren de alta velocidad desde Madrid y asistencia del coordinador durante todo el viaje.",
+    itinerary: [["Tren a Sevilla", "Tren desde Madrid, traslado al hotel y paseo en autocar panorámico."], ["Sevilla tranquila", "Visita guiada a la catedral, comida en el hotel y espectáculo de flamenco por la tarde."], ["Plaza de España y regreso", "Paseo guiado por el parque de María Luisa y tren de regreso."]],
+    activities: [["Visita guiada a la catedral", "Recorrido adaptado con paradas."], ["Espectáculo de flamenco", "Tablao con reserva de grupo.", "music"], ["Paseo panorámico en autocar", "Principales monumentos sin esfuerzos."]],
+    accommodation: { name: "Hotel 4* con ascensor (demo)", type: "hotel", capacity: 45, features: ["Pensión completa", "Habitaciones accesibles bajo petición", "Ascensor"] },
+    transports: [["train", "Madrid", "Sevilla", "Tren de alta velocidad ida y vuelta."], ["bus", "Estación", "Hotel", "Traslados y paseo panorámico en autocar."]],
+    included: [...BASE_IN, "Tren ida y vuelta desde Madrid", "Hotel 4* en pensión completa", "Guía oficial", "Espectáculo de flamenco"],
+    excluded: [...BASE_OUT, "Traslado hasta la estación de Madrid"],
+    price: 375, tags: ["Mayores", "Flamenco", "Accesible"], provider: "agencia", availability: "limited", places: 18,
+  },
+  {
+    slug: "salou-torneo-futbol-clubes", name: "Salou: torneo de fútbol para clubes", dest: "salou", category: "sport", interests: ["beach", "leisure"],
+    groups: ["sports", "school"], min: 20, max: 80, days: 4, seasons: ["spring", "summer"], departures: ["Madrid", "Zaragoza", "Valencia", "Bilbao", "Valladolid"],
+    short: "Participación en torneo de fútbol base, pensión completa junto a la playa y tarde en parque temático.",
+    description: "Paquete para clubes deportivos con inscripción en un torneo de fútbol base, alojamiento en pensión completa en primera línea y una tarde libre en parque temático. Incluye autocar para el equipo y los acompañantes.",
+    itinerary: [["Llegada", "Viaje en autocar, acreditación y entrenamiento ligero."], ["Fase de grupos", "Partidos del torneo y tarde de playa."], ["Eliminatorias", "Partidos y entrega de trofeos; tarde en parque temático."], ["Regreso", "Mañana libre y vuelta en autocar."]],
+    activities: [["Inscripción en torneo de fútbol base", "Varias categorías por edad.", "sport"], ["Tarde en parque temático", "Entrada de tarde.", "leisure"]],
+    accommodation: { name: "Hotel 3* primera línea (demo)", type: "hotel", capacity: 120, features: ["Pensión completa", "Habitaciones triples y cuádruples"] },
+    transports: [["bus", "Ciudad de salida", "Salou", "Autocar para equipo y acompañantes."]],
+    included: [...BASE_IN, "Autocar", "Hotel 3* en pensión completa", "Inscripción al torneo", "Entrada de tarde al parque temático"],
+    excluded: BASE_OUT,
+    price: 265, tags: ["Clubes deportivos", "Fútbol base", "Torneo"], provider: "aventura",
+  },
+  {
+    slug: "mallorca-familias-todo-incluido", name: "Mallorca en familia: todo incluido", dest: "palma", category: "beach", interests: ["leisure"],
+    groups: ["family", "friends"], min: 10, max: 40, days: 5, seasons: ["summer"], departures: ["Madrid", "Barcelona", "Valencia", "Bilbao", "Sevilla"],
+    short: "Hotel 4* todo incluido con club infantil, vuelos y traslados privados para varias familias viajando juntas.",
+    description: "Pensado para varias familias que viajan juntas: hotel 4* en régimen de todo incluido, piscina y club infantil, vuelos desde las principales ciudades y traslado privado para el grupo. La tasa turística balear ya está incluida en el precio.",
+    itinerary: [["Vuelo a Palma", "Traslado privado al hotel."], ["Playa y piscina", "Día libre con animación y club infantil."], ["Excursión en barco", "Calas del sur de la isla."], ["Día libre", "Actividades del hotel."], ["Regreso", "Traslado al aeropuerto y vuelo."]],
+    activities: [["Excursión en barco por las calas", "Medio día, con baño.", "beach"], ["Club infantil y animación", "Incluido en el hotel.", "leisure"]],
+    accommodation: { name: "Hotel 4* familiar (demo)", type: "hotel", capacity: 200, features: ["Todo incluido", "Club infantil", "Habitaciones familiares"] },
+    transports: [["plane", "Ciudad de salida", "Palma", "Vuelo regular."], ["bus", "Aeropuerto", "Hotel", "Traslado privado para el grupo."]],
+    included: [...BASE_IN, "Vuelos ida y vuelta", "Hotel 4* todo incluido", "Excursión en barco", "Tasa turística balear"],
+    excluded: FLY_OUT,
+    price: 720, tags: ["Familias", "Todo incluido", "Playa"], provider: "hoteles",
+    supplements: [
+      { name: "Tasa turística balear", amount: 11, per: "person", optional: false },
+      { name: "Traslado privado aeropuerto-hotel (por grupo)", amount: 420, per: "group", optional: false },
+      { name: "Habitación con vistas al mar", amount: 60, per: "person", optional: true },
+    ],
+  },
+  {
+    slug: "madrid-jornada-profesional", name: "Madrid: jornada profesional y ciudad", dest: "madrid", category: "culture", interests: ["gastronomy"],
+    groups: ["professional", "corporate", "university"], min: 15, max: 120, days: 2, seasons: ["autumn", "winter", "spring"], departures: ["Barcelona", "Valencia", "Sevilla", "Zaragoza", "Bilbao"],
+    short: "Sala de reuniones, hotel 4* céntrico, cena de grupo y visita guiada al Madrid de los Austrias.",
+    description: "Formato para colegios profesionales, asociaciones sectoriales y departamentos universitarios: una jornada de trabajo en sala equipada y una tarde cultural con cena de grupo. Tren de alta velocidad desde la ciudad de origen.",
+    itinerary: [["Jornada y visita", "Tren a Madrid, jornada en sala del hotel y visita guiada al atardecer."], ["Mañana libre y regreso", "Museo del Prado opcional y tren de regreso."]],
+    activities: [["Visita guiada al Madrid de los Austrias", "Con guía oficial."], ["Cena de grupo", "Menú cerrado en restaurante céntrico.", "gastronomy"], ["Sala de reuniones equipada", "Media jornada con audiovisuales.", "combined"]],
+    accommodation: { name: "Hotel 4* centro con salas (demo)", type: "hotel", capacity: 150, features: ["Desayuno", "Salas de reuniones"] },
+    transports: [["train", "Ciudad de salida", "Madrid", "Tren de alta velocidad."]],
+    included: [...BASE_IN, "Tren ida y vuelta", "Hotel 4* con desayuno", "Sala de reuniones (media jornada)", "Cena de grupo", "Visita guiada"],
+    excluded: [...BASE_OUT, "Entradas a museos"],
+    price: 295, tags: ["Profesionales", "Congresos", "Jornadas"], provider: "agencia", availability: "on_request",
+  },
+  {
+    slug: "valencia-mayores-albufera", name: "Valencia y la Albufera para mayores", dest: "valencia", category: "culture", interests: ["gastronomy", "adventure"],
+    groups: ["seniors", "cultural", "family"], min: 20, max: 55, days: 4, seasons: ["autumn", "winter", "spring"], departures: ["Madrid", "Albacete", "Cuenca", "Teruel", "Zaragoza", "Soria"],
+    short: "Ciudad de las Artes y las Ciencias, paseo en barca por la Albufera y paella, con pensión completa.",
+    description: "Viaje tranquilo para grupos de mayores y asociaciones: hotel de calidad media en pensión completa, autocar durante todo el circuito, paseo en barca por la Albufera y comida típica en El Palmar.",
+    itinerary: [["Llegada", "Viaje en autocar y paseo por el centro histórico."], ["Valencia monumental", "Visita guiada a la catedral, la Lonja y el Mercado Central."], ["La Albufera", "Paseo en barca y comida de paella en El Palmar."], ["Ciudad de las Artes y regreso", "Visita exterior y regreso en autocar."]],
+    activities: [["Visita guiada al centro histórico", "Catedral, Lonja y Mercado Central."], ["Paseo en barca por la Albufera", "Con comida típica en El Palmar.", "gastronomy"]],
+    accommodation: { name: "Hotel 3* (demo)", type: "hotel", capacity: 60, features: ["Pensión completa", "Ascensor"] },
+    transports: [["bus", "Ciudad de salida", "Valencia", "Autocar durante todo el circuito."]],
+    included: [...BASE_IN, "Autocar", "Hotel 3* en pensión completa", "Guía oficial", "Paseo en barca y comida en El Palmar"],
+    excluded: BASE_OUT,
+    price: 330, tags: ["Mayores", "Asociaciones", "Gastronomía"], provider: "peninsular",
   },
 ];

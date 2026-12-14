@@ -14,15 +14,15 @@ import { normalizeParams, type RawSearchParams } from "@/lib/search/params";
 import { filterCatalog } from "@/lib/search/search-service";
 
 export const metadata: Metadata = {
-  title: "Catálogo de viajes para grupos",
-  description: "Explora viajes organizados para grupos: cultura, naturaleza, idiomas, deporte, música y más.",
+  title: "Ofertas de viajes para grupos",
+  description: "Ofertas de viajes para grupos de distintos proveedores: cultura, naturaleza, idiomas, deporte, música y más.",
 };
 
 export default function CatalogPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   return (
     <div className="container-page py-10">
       <header className="mb-8">
-        <h1 className="text-3xl font-bold sm:text-4xl">Catálogo de viajes</h1>
+        <h1 className="text-3xl font-bold sm:text-4xl">Todas las ofertas</h1>
         <p className="mt-2 text-muted">Filtra por destino, categoría, tipo de grupo o presupuesto. ¿Prefieres describir vuestro viaje? <Link href="/#contenido" className="font-medium text-accent-700 underline">Usa el buscador inteligente</Link>.</p>
       </header>
       <Suspense fallback={<div className="grid gap-8 lg:grid-cols-[280px_1fr]"><div className="hidden h-96 animate-pulse rounded-xl bg-surface lg:block" /><TripGridSkeleton /></div>}>
@@ -69,7 +69,7 @@ async function Catalog({ searchParams }: { searchParams: Promise<RawSearchParams
         {!parsed.success && <Alert variant="warning" className="mb-4" title="Algunos filtros no eran válidos y se han ignorado." />}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p id="catalog-count" className="text-sm text-muted" aria-live="polite">
-            <span className="font-semibold text-navy-900">{results.length}</span> viaje{results.length === 1 ? "" : "s"}
+            <span className="font-semibold text-navy-900">{results.length}</span> oferta{results.length === 1 ? "" : "s"}
           </p>
           <form method="get" className="flex items-center gap-2">
             {Object.entries(filters).map(([k, v]) => (k !== "sort" && v !== undefined ? <input key={k} type="hidden" name={k} value={String(v)} /> : null))}
@@ -87,7 +87,7 @@ async function Catalog({ searchParams }: { searchParams: Promise<RawSearchParams
         ) : (
           <div className="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-16 text-center">
             <SearchX className="size-10 text-navy-300" aria-hidden />
-            <h2 className="mt-4 text-lg font-bold">No hay viajes con estos filtros</h2>
+            <h2 className="mt-4 text-lg font-bold">No hay ofertas con estos filtros</h2>
             <p className="mt-1 max-w-md text-sm text-muted">Prueba a quitar algún filtro o cuéntanos qué buscáis y te propondremos alternativas próximas.</p>
             <div className="mt-5 flex gap-2">
               <Link href="/viajes" className={buttonVariants({ variant: "outline" })}>Ver todos</Link>

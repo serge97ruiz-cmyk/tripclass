@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { Alert, Card } from "@/components/ui/misc";
 import {
+  ACCOMMODATION_LEVELS, ACCOMMODATION_LEVEL_KEYS, AVAILABILITY_STATUSES, AVAILABILITY_STATUS_KEYS, MEAL_PLANS, MEAL_PLAN_KEYS,
   ACCOMMODATION_TYPES, ACCOMMODATION_TYPE_KEYS, DATA_STATUSES, DATA_STATUS_KEYS, GROUP_TYPES, GROUP_TYPE_KEYS, INTERESTS,
   INTEREST_KEYS, PRICING_SEASONS, PRICING_SEASON_KEYS, PUBLICATION_STATUSES, PUBLICATION_STATUS_KEYS, SEASONS, SEASON_KEYS,
   SERVICE_TYPES, SERVICE_TYPE_KEYS, SOURCE_TYPES, SOURCE_TYPE_KEYS, TRANSPORT_TYPES, TRANSPORT_TYPE_KEYS,
 } from "@/lib/domain/constants";
-import type { Category, Destination, Supplement, TripDetail } from "@/lib/domain/types";
-import { cn, slugify } from "@/lib/utils";
+import type { Category, Destination, MarginSettings, Provider, Supplement, TripDetail } from "@/lib/domain/types";
+import { priceRule } from "@/lib/pricing/margin";
+import { cn, formatEUR, slugify } from "@/lib/utils";
 
 /* Form model: mirrors tripInputSchema; numbers kept as strings while editing. */
 interface Draft {
@@ -24,12 +26,13 @@ interface Draft {
   min_participants: string; max_participants: string;
   departure_cities: string; main_image: string; gallery: string; tags: string; conditions: string;
   publication_status: string; data_status: string; source_type: string; provider_id: string;
+  external_ref: string; meal_plan: string; accommodation_level: string; availability_status: string; available_places: string; price_checked_at: string;
   itinerary: Array<{ day: number; title: string; description: string }>;
   activities: Array<{ name: string; description: string; category: string }>;
   accommodations: Array<{ name: string; accommodation_type: string; capacity: string; features: string }>;
   transports: Array<{ transport_type: string; origin: string; destination: string; details: string }>;
   services: Array<{ name: string; description: string; service_type: string; included: boolean }>;
-  pricing_rules: Array<{ season: string; participant_min: string; participant_max: string; price_per_person: string; validity_start: string; validity_end: string; conditions: string; supplements: Array<{ name: string; amount: string; per: Supplement["per"]; optional: boolean }> }>;
+  pricing_rules: Array<{ season: string; participant_min: string; participant_max: string; cost_per_person: string; validity_start: string; validity_end: string; conditions: string; supplements: Array<{ name: string; amount: string; per: Supplement["per"]; optional: boolean }> }>;
 }
 
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -41,7 +44,8 @@ function toDraft(t: TripDetail | null, categories: Category[], destinations: Des
       name: "", slug: "", short_description: "", description: "", destination_id: destinations[0]?.id ?? "", category_id: categories[0]?.id ?? "",
       duration_days: "3", interests: [], recommended_group_types: [], seasons: [], min_participants: "15", max_participants: "50",
       departure_cities: "", main_image: "", gallery: "", tags: "", conditions: "", publication_status: "draft", data_status: "pending",
-      source_type: "own", provider_id: "", itinerary: [{ day: 1, title: "", description: "" }], activities: [], accommodations: [], transports: [], services: [], pricing_rules: [],
+      source_type: "third_party", provider_id: "", external_ref: "", meal_plan: "", accommodation_level: "", availability_status: "available",
+      available_places: "", price_checked_at: new Date().toISOString().slice(0, 10), itinerary: [{ day: 1, title: "", description: "" }], activities: [], accommodations: [], transports: [], services: [], pricing_rules: [],
     };
   }
   return {
@@ -52,14 +56,19 @@ function toDraft(t: TripDetail | null, categories: Category[], destinations: Des
     departure_cities: t.departure_cities.join(", "), main_image: t.main_image ?? "", gallery: t.gallery.join("\n"),
     tags: t.tags.join(", "), conditions: t.conditions ?? "", publication_status: t.publication_status, data_status: t.data_status,
     source_type: t.source_type, provider_id: t.provider_id ?? "", itinerary: t.itinerary,
+    external_ref: t.external_ref ?? "", meal_plan: t.meal_plan ?? "", accommodation_level: t.accommodation_level ?? "",
+    availability_status: t.availability_status, available_places: t.available_places?.toString() ?? "",
+    price_checked_at: t.price_checked_at?.slice(0, 10) ?? "",
     activities: t.activities.map((a) => ({ name: a.name, description: a.description ?? "", category: a.category ?? "" })),
     accommodations: t.accommodations.map((a) => ({ name: a.name, accommodation_type: a.accommodation_type, capacity: a.capacity?.toString() ?? "", features: a.features.join(", ") })),
     transports: t.transports.map((x) => ({ transport_type: x.transport_type, origin: x.origin ?? "", destination: x.destination ?? "", details: x.details ?? "" })),
     services: t.services.map((s) => ({ name: s.name, description: s.description ?? "", service_type: s.service_type, included: s.included })),
+    // The editor works with the provider's COST; final prices are derived on the server.
     pricing_rules: t.pricing_rules.map((r) => ({
-      season: r.season, participant_min: String(r.participant_min), participant_max: String(r.participant_max), price_per_person: String(r.price_per_person),
+      season: r.season, participant_min: String(r.participant_min), participant_max: String(r.participant_max),
+      cost_per_person: String(r.cost?.cost_per_person ?? ""),
       validity_start: r.validity_start ?? "", validity_end: r.validity_end ?? "", conditions: r.conditions ?? "",
-      supplements: r.supplements.map((s) => ({ ...s, amount: String(s.amount) })),
+      supplements: (r.cost?.cost_supplements ?? []).map((s) => ({ name: s.name, per: s.per, optional: s.optional, amount: String(s.amount) })),
     })),
   };
 }
@@ -68,16 +77,21 @@ function toPayload(d: Draft) {
   return {
     ...d,
     departure_cities: csv(d.departure_cities), gallery: lines(d.gallery), tags: csv(d.tags),
+    provider_id: d.source_type === "own" ? null : d.provider_id || null,
+    external_ref: d.external_ref.trim() || null, meal_plan: d.meal_plan || null, accommodation_level: d.accommodation_level || null,
+    available_places: d.available_places === "" ? null : d.available_places, price_checked_at: d.price_checked_at || null,
     itinerary: d.itinerary.map((it, i) => ({ ...it, day: i + 1 })),
     accommodations: d.accommodations.map((a) => ({ ...a, features: csv(a.features) })),
     pricing_rules: d.pricing_rules.map((r) => ({ ...r, supplements: r.supplements.map((s) => ({ ...s, amount: Number(s.amount) })) })),
   };
 }
 
-export function TripEditor({ trip, categories, destinations, savedNotice = false }: { trip: TripDetail | null; categories: Category[]; destinations: Destination[]; savedNotice?: boolean }) {
+export function TripEditor({ trip, categories, destinations, providers, margin, savedNotice = false }: {
+  trip: TripDetail | null; categories: Category[]; destinations: Destination[]; providers: Provider[]; margin: MarginSettings; savedNotice?: boolean;
+}) {
   const [d, setD] = useState<Draft>(() => toDraft(trip, categories, destinations));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(savedNotice ? { kind: "success", text: "Viaje guardado" } : null);
+  const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(savedNotice ? { kind: "success", text: "Oferta guardada" } : null);
   const [pending, start] = useTransition();
   const router = useRouter();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
@@ -134,6 +148,34 @@ export function TripEditor({ trip, categories, destinations, savedNotice = false
             <Field id="minp" label="Mín. participantes" required error={err("min_participants")}><Input id="minp" type="number" min={1} value={d.min_participants} onChange={(e) => set("min_participants", e.target.value)} /></Field>
             <Field id="maxp" label="Máx. participantes" required error={err("max_participants")}><Input id="maxp" type="number" min={1} value={d.max_participants} onChange={(e) => set("max_participants", e.target.value)} /></Field>
           </div>
+        </div>
+      </Section>
+
+      <Section title="Proveedor y oferta">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field id="src" label="Origen"><Select id="src" value={d.source_type} onChange={(e) => set("source_type", e.target.value)}>{SOURCE_TYPE_KEYS.map((k) => <option key={k} value={k}>{SOURCE_TYPES[k]}</option>)}</Select></Field>
+          <Field id="prov" label="Proveedor" error={err("provider_id")} hint="Obligatorio en ofertas de terceros">
+            <Select id="prov" value={d.provider_id} disabled={d.source_type === "own"} onChange={(e) => set("provider_id", e.target.value)}>
+              <option value="">— Selecciona —</option>
+              {providers.map((p) => <option key={p.id} value={p.id}>{p.name}{p.active ? "" : " (inactivo)"}</option>)}
+            </Select>
+          </Field>
+          <Field id="ext" label="Referencia del proveedor" error={err("external_ref")}><Input id="ext" value={d.external_ref} onChange={(e) => set("external_ref", e.target.value)} /></Field>
+          <Field id="checked" label="Precio consultado el" error={err("price_checked_at")} hint="Fecha de la última consulta al proveedor">
+            <Input id="checked" type="date" value={d.price_checked_at} onChange={(e) => set("price_checked_at", e.target.value)} />
+          </Field>
+          <Field id="avail" label="Disponibilidad" error={err("availability_status")}>
+            <Select id="avail" value={d.availability_status} onChange={(e) => set("availability_status", e.target.value)}>{AVAILABILITY_STATUS_KEYS.map((k) => <option key={k} value={k}>{AVAILABILITY_STATUSES[k]}</option>)}</Select>
+          </Field>
+          <Field id="places" label="Plazas disponibles" error={err("available_places")} hint="Vacío si el proveedor no lo indica">
+            <Input id="places" type="number" min={0} value={d.available_places} onChange={(e) => set("available_places", e.target.value)} />
+          </Field>
+          <Field id="level" label="Nivel de alojamiento">
+            <Select id="level" value={d.accommodation_level} onChange={(e) => set("accommodation_level", e.target.value)}><option value="">Sin indicar</option>{ACCOMMODATION_LEVEL_KEYS.map((k) => <option key={k} value={k}>{ACCOMMODATION_LEVELS[k]}</option>)}</Select>
+          </Field>
+          <Field id="meal" label="Régimen de comidas">
+            <Select id="meal" value={d.meal_plan} onChange={(e) => set("meal_plan", e.target.value)}><option value="">Sin indicar</option>{MEAL_PLAN_KEYS.map((k) => <option key={k} value={k}>{MEAL_PLANS[k]}</option>)}</Select>
+          </Field>
         </div>
       </Section>
 
@@ -215,22 +257,26 @@ export function TripEditor({ trip, categories, destinations, savedNotice = false
       </Section>
 
       <Section title="Tarifas">
-        <p className="-mt-2 mb-3 text-sm text-muted">Precio por persona según temporada y número de participantes. Sin tarifas, el viaje se muestra como «Consultar».</p>
+        <p className="-mt-2 mb-3 text-sm text-muted">
+          Introduce el <strong>coste del proveedor</strong> (precio de origen) por persona y sus suplementos. El precio final se calcula en el servidor con el margen vigente
+          ({margin.margin_percent} %, máximo {formatEUR(margin.margin_cap_per_person)} por persona); los suplementos obligatorios por persona se integran en el precio final. Sin tarifas, la oferta se muestra como «Consultar».
+        </p>
         <ListEditor items={d.pricing_rules} onChange={(v) => set("pricing_rules", v)} addLabel="Añadir tarifa"
-          empty={{ season: "all", participant_min: d.min_participants, participant_max: d.max_participants, price_per_person: "", validity_start: "", validity_end: "", conditions: "", supplements: [] }}
+          empty={{ season: "all", participant_min: d.min_participants, participant_max: d.max_participants, cost_per_person: "", validity_start: "", validity_end: "", conditions: "", supplements: [] }}
           render={(r, i, up) => (
             <div className="space-y-3">
               <div className="grid gap-3 md:grid-cols-6">
                 <Select aria-label="Temporada" value={r.season} onChange={(e) => up({ ...r, season: e.target.value })}>{PRICING_SEASON_KEYS.map((k) => <option key={k} value={k}>{PRICING_SEASONS[k]}</option>)}</Select>
                 <Input aria-label="Participantes mínimo" type="number" placeholder="Mín." value={r.participant_min} onChange={(e) => up({ ...r, participant_min: e.target.value })} aria-invalid={!!err(`pricing_rules.${i}.participant_max`)} />
                 <Input aria-label="Participantes máximo" type="number" placeholder="Máx." value={r.participant_max} onChange={(e) => up({ ...r, participant_max: e.target.value })} aria-invalid={!!err(`pricing_rules.${i}.participant_max`)} />
-                <Input aria-label="Precio por persona" type="number" placeholder="€/persona" value={r.price_per_person} onChange={(e) => up({ ...r, price_per_person: e.target.value })} aria-invalid={!!err(`pricing_rules.${i}.price_per_person`)} />
+                <Input aria-label="Coste por persona (precio de origen)" type="number" placeholder="Coste €/pers." value={r.cost_per_person} onChange={(e) => up({ ...r, cost_per_person: e.target.value })} aria-invalid={!!err(`pricing_rules.${i}.cost_per_person`)} />
                 <Input aria-label="Válida desde" type="date" value={r.validity_start} onChange={(e) => up({ ...r, validity_start: e.target.value })} />
                 <Input aria-label="Válida hasta" type="date" value={r.validity_end} onChange={(e) => up({ ...r, validity_end: e.target.value })} aria-invalid={!!err(`pricing_rules.${i}.validity_end`)} />
               </div>
               <Input aria-label="Condiciones de la tarifa" placeholder="Condiciones (opcional)" value={r.conditions} onChange={(e) => up({ ...r, conditions: e.target.value })} />
+              <PricePreview rule={r} margin={margin} />
               <div className="rounded-lg bg-surface p-3">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Suplementos</p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Suplementos (importes de coste)</p>
                 <ListEditor items={r.supplements} onChange={(v) => up({ ...r, supplements: v })} empty={{ name: "", amount: "", per: "person" as Supplement["per"], optional: true }} addLabel="Añadir suplemento" compact
                   render={(s, _j, ups) => (
                     <div className="grid items-center gap-2 md:grid-cols-[2fr_100px_140px_110px]">
@@ -247,19 +293,37 @@ export function TripEditor({ trip, categories, destinations, savedNotice = false
 
       <Section title="Condiciones y publicación">
         <Field id="cond" label="Condiciones"><Textarea id="cond" rows={4} value={d.conditions} onChange={(e) => set("conditions", e.target.value)} /></Field>
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2">
           <Field id="pub" label="Publicación"><Select id="pub" value={d.publication_status} onChange={(e) => set("publication_status", e.target.value)}>{PUBLICATION_STATUS_KEYS.map((k) => <option key={k} value={k}>{PUBLICATION_STATUSES[k]}</option>)}</Select></Field>
           <Field id="ds" label="Fiabilidad de datos" hint="DEMO nunca debe presentarse como oferta real"><Select id="ds" value={d.data_status} onChange={(e) => set("data_status", e.target.value)}>{DATA_STATUS_KEYS.map((k) => <option key={k} value={k}>{DATA_STATUSES[k]}</option>)}</Select></Field>
-          <Field id="src" label="Origen"><Select id="src" value={d.source_type} onChange={(e) => set("source_type", e.target.value)}>{SOURCE_TYPE_KEYS.map((k) => <option key={k} value={k}>{SOURCE_TYPES[k]}</option>)}</Select></Field>
-          <Field id="prov" label="ID de proveedor" error={err("provider_id")} hint="Solo viajes de terceros"><Input id="prov" value={d.provider_id} disabled={d.source_type === "own"} onChange={(e) => set("provider_id", e.target.value)} /></Field>
         </div>
       </Section>
 
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-border bg-surface/95 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8">
         <Button type="button" variant="outline" onClick={() => router.push("/admin/viajes")}>Volver</Button>
-        <Button type="submit" disabled={pending}>{pending && <Loader2 className="animate-spin" aria-hidden />}Guardar viaje</Button>
+        <Button type="submit" disabled={pending}>{pending && <Loader2 className="animate-spin" aria-hidden />}Guardar oferta</Button>
       </div>
     </form>
+  );
+}
+
+/** Live preview of the final price the customer will see (the server recomputes it on save). */
+function PricePreview({ rule, margin }: { rule: Draft["pricing_rules"][number]; margin: MarginSettings }) {
+  const cost = Number(rule.cost_per_person);
+  if (rule.cost_per_person === "" || !Number.isFinite(cost) || cost < 0) return null;
+  const supplements: Supplement[] = rule.supplements
+    .filter((s) => s.name.trim() && s.amount !== "" && Number.isFinite(Number(s.amount)))
+    .map((s) => ({ name: s.name, amount: Number(s.amount), per: s.per, optional: s.optional }));
+  const priced = priceRule(cost, supplements, Math.max(1, Number(rule.participant_min) || 1), margin);
+  return (
+    <p className="rounded-md bg-accent-50 px-3 py-2 text-sm text-navy-900" aria-live="polite">
+      Coste del paquete {formatEUR(priced.package_cost)} + margen {formatEUR(priced.margin)} = <strong>precio final {formatEUR(priced.price_per_person)}/persona</strong>
+      {priced.supplements.some((s) => !s.included_in_price) && (
+        <span className="block text-xs text-muted">
+          Suplementos al cliente: {priced.supplements.filter((s) => !s.included_in_price).map((s) => `${s.name} ${formatEUR(s.amount)}${s.per === "group" ? "/grupo" : "/pers."}`).join(" · ")}
+        </span>
+      )}
+    </p>
   );
 }
 

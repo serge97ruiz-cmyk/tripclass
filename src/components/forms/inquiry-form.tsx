@@ -58,7 +58,7 @@ export function InquiryForm({
       )}
       {tripName && (
         <p className="rounded-lg bg-surface px-4 py-3 text-sm text-navy-800">
-          Viaje de interés: <span className="font-semibold">{tripName}</span>
+          Oferta de interés: <span className="font-semibold">{tripName}</span>
         </p>
       )}
       <input type="hidden" name="source" value={source} />

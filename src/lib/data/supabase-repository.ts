@@ -2,12 +2,21 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { INQUIRY_STATUS_KEYS, PUBLICATION_STATUS_KEYS, type InquiryStatus, type PublicationStatus } from "@/lib/domain/constants";
-import type { DestinationInput, InquiryInput, TripInput } from "@/lib/domain/schemas";
-import type { Category, Destination, Inquiry, InquiryWithTrip, TripDetail, TripSummary } from "@/lib/domain/types";
-import { RepositoryError, type CatalogStats, type TripRepository } from "./repository";
+import type { DestinationInput, InquiryInput, ProviderInput } from "@/lib/domain/schemas";
+import type {
+  Category, Destination, Inquiry, InquiryWithTrip, MarginSettings, PriceHistoryEntry, PricingCost, Provider, TripDetail, TripSummary,
+} from "@/lib/domain/types";
+import { DEFAULT_MARGIN } from "@/lib/pricing/margin";
+import {
+  RepositoryError, type CatalogStats, type NewPriceHistoryEntry, type PricedRuleRecord, type TripRecord, type TripRepository,
+} from "./repository";
 
-const SUMMARY_SELECT = "*, destination:destinations(*), category:categories(*), pricing_rules(*)";
-const DETAIL_SELECT = `${SUMMARY_SELECT}, activities(*), accommodations(*), transports(*), services(*)`;
+const CHILDREN = "activities(*), accommodations(*), transports(*), services(*)";
+/** Public select: tariffs WITHOUT costs (the cost table is admin-only anyway). */
+const PUBLIC_SELECT = `*, destination:destinations(*), category:categories(*), pricing_rules(*), ${CHILDREN}`;
+/** Admin select: tariffs with their provider cost. */
+const ADMIN_SELECT = `*, destination:destinations(*), category:categories(*), pricing_rules(*, cost:pricing_rule_costs(*)), ${CHILDREN}`;
+const DESTINATION_COLUMNS = "id, country, city, region, area, description, latitude, longitude, images";
 
 interface PgError { code?: string; message: string }
 
@@ -30,9 +39,26 @@ function byPosition<T>(rows: T[] | undefined): T[] {
   return [...(rows ?? [])].sort((a, b) => ((a as { position?: number }).position ?? 0) - ((b as { position?: number }).position ?? 0));
 }
 
+function normalizeCost(c: unknown): PricingCost | null | undefined {
+  const raw = (Array.isArray(c) ? c[0] : c) as (PricingCost & { rule_id?: string }) | null | undefined;
+  if (raw === undefined) return undefined;
+  if (!raw) return null;
+  return {
+    cost_per_person: Number(raw.cost_per_person),
+    cost_supplements: raw.cost_supplements ?? [],
+    margin_percent: Number(raw.margin_percent),
+    margin_cap_per_person: Number(raw.margin_cap_per_person),
+    priced_at: raw.priced_at,
+  };
+}
+
 function normalizeTrip<T extends TripSummary>(row: T): T {
   row.pricing_rules = [...(row.pricing_rules ?? [])]
-    .map((r) => ({ ...r, price_per_person: Number(r.price_per_person) }))
+    .map((r) => {
+      const cost = normalizeCost((r as { cost?: unknown }).cost);
+      const { cost: _c, ...rest } = r;
+      return { ...rest, price_per_person: Number(r.price_per_person), ...(cost !== undefined ? { cost } : {}) };
+    })
     .sort((a, b) => a.price_per_person - b.price_per_person);
   row.itinerary = [...(row.itinerary ?? [])].sort((a, b) => a.day - b.day);
   const detail = row as unknown as Partial<TripDetail>;
@@ -54,20 +80,20 @@ export class SupabaseRepository implements TripRepository {
   constructor(private readonly db: SupabaseClient) {}
 
   async listPublishedTrips(): Promise<TripSummary[]> {
-    const { data, error } = await this.db.from("trips").select(SUMMARY_SELECT).eq("publication_status", "published").order("name");
+    const { data, error } = await this.db.from("trips").select(PUBLIC_SELECT).eq("publication_status", "published").order("name");
     if (error) fail(error, "Listado de viajes");
     return (data as TripSummary[]).map(normalizeTrip);
   }
 
   async getPublishedTripBySlug(slug: string): Promise<TripDetail | null> {
-    const { data, error } = await this.db.from("trips").select(DETAIL_SELECT).eq("slug", slug).eq("publication_status", "published").maybeSingle();
+    const { data, error } = await this.db.from("trips").select(PUBLIC_SELECT).eq("slug", slug).eq("publication_status", "published").maybeSingle();
     if (error) fail(error, "Ficha de viaje");
     return data ? normalizeTrip(data as TripDetail) : null;
   }
 
   async getPublishedTripsByIds(ids: string[]): Promise<TripDetail[]> {
     if (!ids.length) return [];
-    const { data, error } = await this.db.from("trips").select(DETAIL_SELECT).in("id", ids).eq("publication_status", "published");
+    const { data, error } = await this.db.from("trips").select(PUBLIC_SELECT).in("id", ids).eq("publication_status", "published");
     if (error) fail(error, "Comparador");
     const rows = (data as TripDetail[]).map(normalizeTrip);
     return ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is TripDetail => Boolean(r));
@@ -80,7 +106,7 @@ export class SupabaseRepository implements TripRepository {
   }
 
   async listDestinations(): Promise<Destination[]> {
-    const { data, error } = await this.db.from("destinations").select("id, country, city, region, description, latitude, longitude, images").order("city");
+    const { data, error } = await this.db.from("destinations").select(DESTINATION_COLUMNS).order("city");
     if (error) fail(error, "Destinos");
     return data as Destination[];
   }
@@ -110,19 +136,26 @@ export class SupabaseRepository implements TripRepository {
   }
 
   async listAllTrips(): Promise<TripSummary[]> {
-    const { data, error } = await this.db.from("trips").select(SUMMARY_SELECT).order("updated_at", { ascending: false });
+    const { data, error } = await this.db.from("trips").select(ADMIN_SELECT).order("updated_at", { ascending: false });
     if (error) fail(error, "Listado de viajes (admin)");
     return (data as TripSummary[]).map(normalizeTrip);
   }
 
   async getTripById(id: string): Promise<TripDetail | null> {
-    const { data, error } = await this.db.from("trips").select(DETAIL_SELECT).eq("id", id).maybeSingle();
+    const { data, error } = await this.db.from("trips").select(ADMIN_SELECT).eq("id", id).maybeSingle();
     if (error) fail(error, "Viaje");
     return data ? normalizeTrip(data as TripDetail) : null;
   }
 
-  async saveTrip(input: TripInput): Promise<{ id: string; slug: string }> {
-    const { data, error } = await this.db.rpc("admin_save_trip", { payload: input });
+  async findTripIdByExternalRef(providerId: string, externalRef: string): Promise<string | null> {
+    const { data, error } = await this.db.from("trips").select("id").eq("provider_id", providerId).eq("external_ref", externalRef).maybeSingle();
+    if (error) fail(error, "Referencia de proveedor");
+    return (data as { id: string } | null)?.id ?? null;
+  }
+
+  async saveTrip(input: TripRecord): Promise<{ id: string; slug: string }> {
+    const payload = { ...input, price_checked_at: input.price_checked_at ? `${input.price_checked_at}T00:00:00Z` : null };
+    const { data, error } = await this.db.rpc("admin_save_trip", { payload });
     if (error) fail(error, "Guardar viaje");
     const row = (Array.isArray(data) ? data[0] : data) as { id: string; slug: string };
     return row;
@@ -184,5 +217,60 @@ export class SupabaseRepository implements TripRepository {
       if (i.created_at >= since) recent++;
     }
     return { tripsByStatus, inquiriesByStatus, inquiriesLast30Days: recent, destinations: destinations.count ?? 0 };
+  }
+
+  async listProviders(): Promise<Provider[]> {
+    const { data, error } = await this.db.from("providers").select("*").order("name");
+    if (error) fail(error, "Proveedores");
+    return data as Provider[];
+  }
+
+  async saveProvider(input: ProviderInput): Promise<{ id: string }> {
+    const { id, ...values } = input;
+    if (id) {
+      const { error } = await this.db.from("providers").update(values).eq("id", id);
+      if (error) fail(error, "Proveedor");
+      return { id };
+    }
+    const { data, error } = await this.db.from("providers").insert(values).select("id").single();
+    if (error) fail(error, "Proveedor");
+    return { id: (data as { id: string }).id };
+  }
+
+  async getMarginSettings(): Promise<MarginSettings> {
+    const { data, error } = await this.db.from("margin_settings").select("margin_percent, margin_cap_per_person, updated_at").maybeSingle();
+    if (error) fail(error, "Márgenes");
+    if (!data) return { ...DEFAULT_MARGIN, updated_at: null };
+    const row = data as { margin_percent: number | string; margin_cap_per_person: number | string; updated_at: string };
+    return { margin_percent: Number(row.margin_percent), margin_cap_per_person: Number(row.margin_cap_per_person), updated_at: row.updated_at };
+  }
+
+  async applyMarginSettings(
+    settings: Pick<MarginSettings, "margin_percent" | "margin_cap_per_person">,
+    rules: Array<Pick<PricedRuleRecord, "id" | "price_per_person" | "supplements" | "cost">>,
+  ): Promise<void> {
+    const { error } = await this.db.rpc("admin_apply_margin", { p_settings: settings, p_rules: rules });
+    if (error) fail(error, "Aplicar márgenes");
+  }
+
+  async listPriceHistory(filter?: { trip_id?: string; limit?: number }): Promise<PriceHistoryEntry[]> {
+    let q = this.db.from("offer_price_history").select("*, trip:trips(name)").order("recorded_at", { ascending: false }).limit(filter?.limit ?? 500);
+    if (filter?.trip_id) q = q.eq("trip_id", filter.trip_id);
+    const { data, error } = await q;
+    if (error) fail(error, "Historial de precios");
+    return (data as Array<PriceHistoryEntry & { trip: { name: string } | null }>).map(({ trip, ...h }) => ({
+      ...h,
+      cost_per_person: Number(h.cost_per_person),
+      final_price_per_person: Number(h.final_price_per_person),
+      margin_percent: Number(h.margin_percent),
+      margin_cap_per_person: Number(h.margin_cap_per_person),
+      trip_name: trip?.name ?? "Oferta eliminada",
+    }));
+  }
+
+  async appendPriceHistory(entries: NewPriceHistoryEntry[]): Promise<void> {
+    if (!entries.length) return;
+    const { error } = await this.db.from("offer_price_history").insert(entries);
+    if (error) fail(error, "Historial de precios");
   }
 }

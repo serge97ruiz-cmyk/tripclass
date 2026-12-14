@@ -34,7 +34,7 @@ export function CompareBar() {
   if (!items.length) return null;
   const href = `/comparar?ids=${items.map((i) => i.id).join(",")}`;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 shadow-[0_-4px_20px_rgba(11,37,69,0.08)] backdrop-blur" role="region" aria-label="Viajes seleccionados para comparar">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 shadow-[0_-4px_20px_rgba(11,37,69,0.08)] backdrop-blur" role="region" aria-label="Ofertas seleccionadas para comparar">
       <div className="container-page flex flex-wrap items-center gap-3 py-3">
         <p className="text-sm font-semibold text-navy-900">
           Comparar ({items.length}/{MAX_COMPARE})

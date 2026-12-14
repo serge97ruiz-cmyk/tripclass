@@ -21,7 +21,7 @@ export const CATEGORIES: Category[] = CATEGORY_SEED.map(({ sort: _sort, ...c }) 
 
 export const categoryId = (slug: Interest) => demoId("category", slug);
 
-type DestinationSeed = Omit<Destination, "id"> & { key: string };
+type DestinationSeed = Omit<Destination, "id" | "area"> & { key: string };
 
 const D = (
   key: string, city: string, country: string, region: Region, lat: number, lng: number,
@@ -57,7 +57,16 @@ export const DESTINATION_SEED: DestinationSeed[] = [
   D("tokio", "Tokio", "Japón", "asia", 35.6762, 139.6503, "Tradición y tecnología, con extensión a Kioto.", ["photo-1540959733332-eab4deabeeaf", "photo-1493976040374-85c8e12f0c0e"]),
 ];
 
-export const DESTINATIONS: Destination[] = DESTINATION_SEED.map(({ key, ...d }) => ({ ...d, id: demoId("destination", key) }));
+/** Wider areas (autonomous communities, regions) used to match searches like "Andalucía". */
+const AREAS: Record<string, string> = {
+  madrid: "Comunidad de Madrid", barcelona: "Cataluña", sevilla: "Andalucía", jaca: "Aragón", cangas: "Asturias",
+  "sierra-nevada": "Andalucía", palma: "Islas Baleares", salou: "Cataluña", tenerife: "Canarias",
+  "san-sebastian": "País Vasco", valencia: "Comunitat Valenciana", roma: "Lacio", florencia: "Toscana",
+  londres: "Inglaterra", edimburgo: "Escocia", amsterdam: "Países Bajos y Bélgica", praga: "Europa Central",
+  viena: "Europa Central", lisboa: "Portugal", "costa-rica": "Centroamérica",
+};
+
+export const DESTINATIONS: Destination[] = DESTINATION_SEED.map(({ key, ...d }) => ({ ...d, area: AREAS[key] ?? null, id: demoId("destination", key) }));
 
 export const destinationId = (key: string) => {
   if (!DESTINATION_SEED.some((d) => d.key === key)) throw new Error(`Unknown demo destination: ${key}`);

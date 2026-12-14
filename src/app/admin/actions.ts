@@ -99,6 +99,7 @@ export async function saveDestinationAction(_prev: ActionState, formData: FormDa
     country: formData.get("country"),
     city: formData.get("city"),
     region: formData.get("region"),
+    area: formData.get("area") ?? "",
     description: formData.get("description"),
     latitude: formData.get("latitude"),
     longitude: formData.get("longitude"),
@@ -128,4 +129,50 @@ export async function updateInquiryAction(_prev: ActionState, formData: FormData
     revalidatePath("/admin");
   }
   return res;
+}
+
+/* ------------------------------ Providers ------------------------------- */
+
+export async function saveProviderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const payload = {
+    id: formData.get("id") || undefined,
+    name: formData.get("name"),
+    provider_type: formData.get("provider_type"),
+    integration_type: formData.get("integration_type"),
+    agreement_status: formData.get("agreement_status"),
+    website: formData.get("website") ?? "",
+    contact_email: formData.get("contact_email") ?? "",
+    contact_phone: formData.get("contact_phone") ?? "",
+    notes: formData.get("notes") ?? "",
+    active: formData.get("active"),
+  };
+  const res = await guarded(async () => admin.saveProvider(await getSessionUser(), await getRepository(), payload));
+  if (res.status === "success") revalidatePath("/admin/proveedores", "layout");
+  return res.status === "success" ? { status: "success", message: res.message } : res;
+}
+
+export async function importFeedAction(_prev: ActionState<admin.ImportReport>, formData: FormData): Promise<ActionState<admin.ImportReport>> {
+  const providerId = String(formData.get("provider_id") ?? "");
+  const file = formData.get("file");
+  let raw = String(formData.get("feed") ?? "");
+  if (file instanceof File && file.size > 0) raw = await file.text();
+  if (!raw.trim()) return { status: "error", message: "Pega el contenido del feed o selecciona un archivo JSON" };
+  const res = await guarded(async () => admin.importProviderOffers(await getSessionUser(), await getRepository(), providerId, raw));
+  if (res.status === "success") {
+    revalidatePath("/admin", "layout");
+    revalidatePath("/viajes", "layout");
+  }
+  return res;
+}
+
+/* ------------------------------- Margins -------------------------------- */
+
+export async function updateMarginAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const payload = { margin_percent: formData.get("margin_percent"), margin_cap_per_person: formData.get("margin_cap_per_person") };
+  const res = await guarded(async () => admin.updateMarginSettings(await getSessionUser(), await getRepository(), payload));
+  if (res.status === "success") {
+    revalidatePath("/admin", "layout");
+    revalidatePath("/", "layout");
+  }
+  return res.status === "success" ? { status: "success", message: res.message } : res;
 }

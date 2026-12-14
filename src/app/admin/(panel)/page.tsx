@@ -3,25 +3,35 @@ import { requireAdmin } from "@/lib/auth/session";
 import { getRepository, today } from "@/lib/data";
 import { Badge, Card } from "@/components/ui/misc";
 import { INQUIRY_STATUSES, INQUIRY_STATUS_KEYS, PUBLICATION_STATUSES, PUBLICATION_STATUS_KEYS } from "@/lib/domain/constants";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatEUR } from "@/lib/utils";
 
 export default async function AdminDashboard() {
   await requireAdmin();
   const repo = await getRepository();
-  const [stats, recent] = await Promise.all([repo.getStats(await today()), repo.listInquiries()]);
+  const [stats, recent, margin, providers] = await Promise.all([repo.getStats(await today()), repo.listInquiries(), repo.getMarginSettings(), repo.listProviders()]);
   const totalTrips = Object.values(stats.tripsByStatus).reduce((a, b) => a + b, 0);
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-bold">Resumen</h1>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Viajes publicados" value={stats.tripsByStatus.published} sub={`${totalTrips} en total`} />
+        <Stat label="Ofertas publicadas" value={stats.tripsByStatus.published} sub={`${totalTrips} en total`} />
         <Stat label="Solicitudes nuevas" value={stats.inquiriesByStatus.new} sub="Pendientes de revisar" highlight={stats.inquiriesByStatus.new > 0} />
         <Stat label="Solicitudes (30 días)" value={stats.inquiriesLast30Days} />
-        <Stat label="Destinos" value={stats.destinations} />
+        <Stat label="Proveedores con acuerdo" value={providers.filter((p) => p.active && p.agreement_status === "active").length} sub={`${providers.length} registrados`} />
       </div>
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+        <div>
+          <h2 className="font-bold">Margen vigente</h2>
+          <p className="text-sm text-muted">{margin.margin_percent} % sobre el coste, con un máximo de {formatEUR(margin.margin_cap_per_person)} por persona.</p>
+        </div>
+        <div className="flex gap-4 text-sm">
+          <Link href="/admin/margenes" className="font-medium text-accent-700 underline">Configurar</Link>
+          <Link href="/admin/vigencias" className="font-medium text-accent-700 underline">Revisar vigencias</Link>
+        </div>
+      </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <h2 className="mb-4 font-bold">Viajes por estado</h2>
+          <h2 className="mb-4 font-bold">Ofertas por estado</h2>
           <Bars items={PUBLICATION_STATUS_KEYS.map((k) => [PUBLICATION_STATUSES[k], stats.tripsByStatus[k]])} />
         </Card>
         <Card className="p-5">

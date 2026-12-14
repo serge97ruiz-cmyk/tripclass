@@ -11,7 +11,7 @@ const ADMIN: SessionUser = { id: "a", email: "admin@example.com", role: "admin",
 const PUBLIC_USER: SessionUser = { id: "u", email: "user@example.com", role: "public", fullName: null };
 
 const validInquiry = {
-  contact_name: "Ana Pérez", email: "Ana@Example.com ", phone: "+34 600 123 123", group_type: "educational",
+  contact_name: "Ana Pérez", email: "Ana@Example.com ", phone: "+34 600 123 123", group_type: "school",
   participants: "45", origin: "Soria", budget: "650", comments: "Viaje de 1º de Bachillerato", privacy_accepted: "on", source: "quote",
 };
 
@@ -105,16 +105,21 @@ describe("admin permissions", () => {
     const base = {
       name: "Escapada de prueba", slug: "escapada-de-prueba", short_description: "Una escapada breve de prueba",
       description: "Descripción suficientemente larga para validar.", destination_id: roma.destination_id, category_id: roma.category_id,
-      duration_days: 3, recommended_group_types: ["educational"], min_participants: 10, max_participants: 40,
+      duration_days: 3, recommended_group_types: ["school"], min_participants: 10, max_participants: 40,
       publication_status: "published", data_status: "pending",
       itinerary: [{ day: 1, title: "Llegada", description: "" }],
-      pricing_rules: [{ season: "all", participant_min: 10, participant_max: 40, price_per_person: "299", supplements: [], validity_start: "", validity_end: "" }],
+      pricing_rules: [{ season: "all", participant_min: 10, participant_max: 40, cost_per_person: "299", supplements: [], validity_start: "", validity_end: "" }],
       services: [{ name: "Seguro", description: "", service_type: "insurance", included: true }],
     };
     const created = await saveTrip(ADMIN, r, base);
     expect(created.status).toBe("success");
     const trip = await r.getPublishedTripBySlug("escapada-de-prueba");
-    expect(trip?.pricing_rules[0].price_per_person).toBe(299);
+    // El cliente ve coste + min(5 %, 150 €): 299 → 313,95 €. El coste no sale en la vista pública.
+    expect(trip?.pricing_rules[0].price_per_person).toBe(313.95);
+    expect(trip?.pricing_rules[0].cost).toBeUndefined();
+    const adminTrip = await r.getTripById(trip!.id);
+    expect(adminTrip?.pricing_rules[0].cost?.cost_per_person).toBe(299);
+    expect(await r.listPriceHistory({ trip_id: trip!.id })).toHaveLength(1);
     expect(trip?.services).toHaveLength(1);
 
     const dup = await saveTrip(ADMIN, r, { ...base, name: "Otro" });
@@ -141,7 +146,7 @@ describe("admin permissions", () => {
   });
 
   it("requires a provider for third-party trips", () => {
-    const r = tripInputSchema.safeParse({ ...structuredClone(roma), source_type: "third_party", provider_id: null, recommended_group_types: ["educational"] });
+    const r = tripInputSchema.safeParse({ ...structuredClone(roma), source_type: "third_party", provider_id: null, recommended_group_types: ["school"] });
     expect(r.success).toBe(false);
   });
 });

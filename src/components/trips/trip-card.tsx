@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { CalendarDays, Check, CircleHelp, Clock, MapPin, Minus, Users, X } from "lucide-react";
+import { BedDouble, Bus, Check, CircleHelp, Clock, MapPin, Minus, Sparkle, Users, Utensils, X } from "lucide-react";
 import { Badge } from "@/components/ui/misc";
 import { buttonVariants } from "@/components/ui/button";
-import { INTERESTS } from "@/lib/domain/constants";
 import type { CriterionStatus, ScoredTrip } from "@/lib/search/scoring";
 import { cn } from "@/lib/utils";
 import { CompareToggle } from "./compare-controls";
+import { AVAILABILITY_VARIANT, accommodationLabel, availabilityLabel, includedServices, mealPlanLabel, transportLabel } from "./offer-facts";
 import { PriceTag } from "./price-tag";
 import { TripImage } from "./trip-image";
 
@@ -28,8 +28,12 @@ export function ScoreBadge({ score }: { score: number }) {
 
 export function TripCard({ item, showExplanation = false, priority = false }: { item: ScoredTrip; showExplanation?: boolean; priority?: boolean }) {
   const { trip, quote, score, criteria, differences } = item;
-  const interests = [trip.category.slug, ...trip.interests].slice(0, 3);
   const href = `/viajes/${trip.slug}`;
+  const accommodation = accommodationLabel(trip);
+  const transport = transportLabel(trip);
+  const meals = mealPlanLabel(trip);
+  const services = includedServices(trip);
+  const activities = trip.activities.map((a) => a.name);
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-white transition-shadow hover:shadow-[0_8px_30px_rgba(11,37,69,0.08)]">
       <div className="relative aspect-[16/10] overflow-hidden bg-navy-800">
@@ -44,6 +48,9 @@ export function TripCard({ item, showExplanation = false, priority = false }: { 
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           {trip.data_status === "demo" && <Badge variant="demo" title="Datos de demostración: no es una oferta real">DEMO</Badge>}
           <Badge variant="solid" className="bg-navy-900/85">{trip.category.name}</Badge>
+        </div>
+        <div className="absolute bottom-3 left-3">
+          <Badge variant={AVAILABILITY_VARIANT[trip.availability_status]} className="shadow-sm">{availabilityLabel(trip)}</Badge>
         </div>
         {score !== null && <div className="absolute right-3 top-3"><ScoreBadge score={score} /></div>}
       </div>
@@ -63,19 +70,19 @@ export function TripCard({ item, showExplanation = false, priority = false }: { 
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-navy-800">
           <li className="flex items-center gap-1.5"><Clock className="size-4 text-accent-600" aria-hidden />{trip.duration_days} días</li>
           <li className="flex items-center gap-1.5"><Users className="size-4 text-accent-600" aria-hidden />{trip.min_participants}–{trip.max_participants} pers.</li>
-          {trip.seasons.length > 0 && trip.seasons.length < 4 && (
-            <li className="flex items-center gap-1.5"><CalendarDays className="size-4 text-accent-600" aria-hidden />{trip.seasons.length} temporada{trip.seasons.length > 1 ? "s" : ""}</li>
-          )}
         </ul>
-        <p className="line-clamp-2 text-sm leading-relaxed text-muted">{trip.short_description}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {interests.map((i) => <Badge key={i} variant="outline">{INTERESTS[i]}</Badge>)}
-        </div>
-
+        <dl className="grid gap-1.5 text-sm">
+          <Fact icon={BedDouble} label="Alojamiento" value={[accommodation, meals].filter(Boolean).join(" · ") || "A confirmar"} />
+          <Fact icon={Bus} label="Transporte" value={transport ?? "No incluido / a confirmar"} />
+          <Fact icon={Sparkle} label="Actividades" value={activities.length ? activities.slice(0, 2).join(", ") + (activities.length > 2 ? ` y ${activities.length - 2} más` : "") : "Según programa"} />
+          {services.length > 0 && (
+            <Fact icon={Utensils} label="Incluye" value={services.slice(0, 3).join(", ") + (services.length > 3 ? "…" : "")} />
+          )}
+        </dl>
         {showExplanation && criteria.length > 0 && (
           <details className="relative z-10 rounded-lg bg-surface px-3 py-2 text-sm">
             <summary className="cursor-pointer font-medium text-navy-900">
-              ¿Por qué este viaje?{differences.length > 0 && <span className="font-normal text-muted"> · {differences.length} diferencia{differences.length > 1 ? "s" : ""}</span>}
+              ¿Por qué esta oferta?{differences.length > 0 && <span className="font-normal text-muted"> · {differences.length} diferencia{differences.length > 1 ? "s" : ""}</span>}
             </summary>
             <ul className="mt-2 space-y-1.5">
               {criteria.map((c) => {
@@ -91,15 +98,25 @@ export function TripCard({ item, showExplanation = false, priority = false }: { 
           </details>
         )}
 
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4">
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-border pt-4">
           <PriceTag quote={quote} />
-          <div className="relative z-10 flex gap-2">
+          <div className="relative z-10 ml-auto flex shrink-0 gap-2">
             <CompareToggle item={{ id: trip.id, name: trip.name, slug: trip.slug }} />
-            <Link href={href} className={buttonVariants({ variant: "primary", size: "sm", className: "h-9" })}>Ver viaje</Link>
+            <Link href={href} className={buttonVariants({ variant: "primary", size: "sm", className: "h-9" })}>Ver oferta</Link>
           </div>
         </div>
       </div>
     </article>
+  );
+}
+
+function Fact({ icon: Icon, label, value }: { icon: typeof Clock; label: string; value: string }) {
+  return (
+    <div className="flex gap-2">
+      <Icon className="mt-0.5 size-4 shrink-0 text-navy-300" aria-hidden />
+      <dt className="sr-only">{label}</dt>
+      <dd className="line-clamp-1 text-navy-800" title={value}>{value}</dd>
+    </div>
   );
 }
 
@@ -119,7 +136,7 @@ export function TripCardSkeleton() {
 
 export function TripGridSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Cargando viajes">
+    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Cargando ofertas">
       {Array.from({ length: count }, (_, i) => <TripCardSkeleton key={i} />)}
     </div>
   );

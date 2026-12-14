@@ -8,7 +8,7 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "TripClass · Viajes organizados para grupos", template: "%s · TripClass" },
-  description: "Tu grupo. Vuestro viaje. Nuestra búsqueda. Encuentra viajes organizados para centros educativos, estudiantes, asociaciones, empresas y grupos privados.",
+  description: "Tu grupo. Vuestro viaje. Nuestra búsqueda. Buscador inteligente de ofertas de viajes para grupos: colegios, universidades, asociaciones, clubes, empresas, familias, mayores y cualquier colectivo.",
   applicationName: "TripClass",
   openGraph: { type: "website", locale: "es_ES", siteName: "TripClass" },
 };

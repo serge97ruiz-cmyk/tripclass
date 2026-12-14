@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Check, X } from "lucide-react";
+import { accommodationLabel, availabilityLabel, mealPlanLabel } from "@/components/trips/offer-facts";
 import { PriceTag } from "@/components/trips/price-tag";
 import { TripImage } from "@/components/trips/trip-image";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,16 +12,17 @@ import { ACCOMMODATION_TYPES, GROUP_TYPES, INTERESTS, SEASONS, TRANSPORT_TYPES }
 import type { TripDetail } from "@/lib/domain/types";
 import { quoteTrip } from "@/lib/pricing/pricing";
 import type { RawSearchParams } from "@/lib/search/params";
+import { formatDate } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Comparar viajes", robots: { index: false } };
+export const metadata: Metadata = { title: "Comparar ofertas", robots: { index: false } };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ComparePage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   return (
     <div className="container-page py-10">
-      <h1 className="text-3xl font-bold">Comparar viajes</h1>
-      <p className="mt-2 text-muted">Hasta tres viajes lado a lado. Los precios son orientativos y se confirman en el presupuesto.</p>
+      <h1 className="text-3xl font-bold">Comparar ofertas</h1>
+      <p className="mt-2 text-muted">Hasta tres ofertas lado a lado. Precios finales por persona con gastos obligatorios incluidos, sujetos a confirmación de disponibilidad.</p>
       <Suspense fallback={<Skeleton className="mt-8 h-96" />}>
         <Comparison searchParams={searchParams} />
       </Suspense>
@@ -37,29 +39,33 @@ async function Comparison({ searchParams }: { searchParams: Promise<RawSearchPar
   if (trips.length < 2) {
     return (
       <div className="mt-8 rounded-xl border border-dashed border-border p-10 text-center">
-        <p className="font-semibold text-navy-900">Selecciona al menos dos viajes para compararlos.</p>
+        <p className="font-semibold text-navy-900">Selecciona al menos dos ofertas para compararlas.</p>
         <p className="mt-1 text-sm text-muted">Usa el botón «Comparar» en las tarjetas del catálogo o de los resultados.</p>
         <Link href="/viajes" className={buttonVariants({ variant: "primary", className: "mt-5" })}>Ir al catálogo</Link>
       </div>
     );
   }
   const rows: Array<[string, (t: TripDetail) => React.ReactNode]> = [
-    ["Precio orientativo", (t) => <PriceTag quote={quoteTrip(t.pricing_rules, { today: date })} />],
+    ["Precio final", (t) => <PriceTag quote={quoteTrip(t.pricing_rules, { today: date })} />],
+    ["Disponibilidad", (t) => availabilityLabel(t)],
     ["Destino", (t) => `${t.destination.city}, ${t.destination.country}`],
     ["Duración", (t) => `${t.duration_days} días`],
     ["Participantes", (t) => `${t.min_participants} – ${t.max_participants}`],
     ["Tipo de experiencia", (t) => [t.category.slug, ...t.interests].map((i) => INTERESTS[i]).join(", ")],
     ["Recomendado para", (t) => t.recommended_group_types.map((g) => GROUP_TYPES[g]).join(", ")],
     ["Temporadas", (t) => (t.seasons.length ? t.seasons.map((s) => SEASONS[s]).join(", ") : "Consultar")],
-    ["Alojamiento", (t) => t.accommodations.map((a) => `${a.name} (${ACCOMMODATION_TYPES[a.accommodation_type]})`).join("; ") || "Pendiente de confirmar"],
+    ["Alojamiento", (t) => t.accommodations.map((a) => `${a.name} (${ACCOMMODATION_TYPES[a.accommodation_type]})`).join("; ") || accommodationLabel(t) || "Pendiente de confirmar"],
+    ["Régimen", (t) => mealPlanLabel(t) ?? "Pendiente de confirmar"],
     ["Transporte", (t) => [...new Set(t.transports.map((x) => TRANSPORT_TYPES[x.transport_type]))].join(", ") || "Pendiente de confirmar"],
+    ["Actividades", (t) => (t.activities.length ? t.activities.map((a) => a.name).join(", ") : "Según programa")],
     ["Incluye", (t) => <ServiceList items={t.services.filter((s) => s.included).map((s) => s.name)} ok />],
     ["No incluye", (t) => <ServiceList items={t.services.filter((s) => !s.included).map((s) => s.name)} ok={false} />],
+    ["Precio consultado", (t) => (t.price_checked_at ? formatDate(t.price_checked_at) : "Pendiente")],
   ];
   return (
     <div className="mt-8 overflow-x-auto">
       <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-sm">
-        <caption className="sr-only">Comparación de viajes</caption>
+        <caption className="sr-only">Comparación de ofertas</caption>
         <thead>
           <tr>
             <th scope="col" className="w-44 p-3 text-left align-bottom text-muted"><span className="sr-only">Característica</span></th>

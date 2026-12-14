@@ -9,12 +9,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Alert, Badge } from "@/components/ui/misc";
 import { interpretQuery, type Interpretation } from "@/lib/ai/interpret";
 import { getRepository, today } from "@/lib/data";
-import { GROUP_TYPES, INTERESTS, REGIONS, SEASONS, SPECIAL_NEEDS } from "@/lib/domain/constants";
+import { ACCOMMODATION_LEVELS, GROUP_TYPES, INTERESTS, MEAL_PLANS, REGIONS, SEASONS, SPECIAL_NEEDS, TRANSPORT_TYPES } from "@/lib/domain/constants";
 import { SORT_KEYS, SORT_OPTIONS, naturalQuerySchema, searchCriteriaSchema, type SearchCriteria, type SortOption } from "@/lib/domain/schemas";
 import { criteriaToQuery, normalizeParams, type RawSearchParams } from "@/lib/search/params";
 import { effectiveSeason, hasCriteria } from "@/lib/search/scoring";
 import { rankTrips, summarizeCriteria } from "@/lib/search/search-service";
-import { formatEUR } from "@/lib/utils";
+import { formatDate, formatEUR } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Resultados de búsqueda", robots: { index: false } };
 
@@ -30,8 +30,8 @@ export default function ResultsPage({ searchParams }: { searchParams: Promise<Ra
 
 function ResultsSkeleton() {
   return (
-    <div role="status" aria-label="Buscando viajes">
-      <p className="mb-6 flex items-center gap-2 text-muted"><Sparkles className="size-4 animate-pulse text-accent-600" aria-hidden />Analizando vuestra búsqueda y consultando el catálogo…</p>
+    <div role="status" aria-label="Buscando ofertas">
+      <p className="mb-6 flex items-center gap-2 text-muted"><Sparkles className="size-4 animate-pulse text-accent-600" aria-hidden />Analizando vuestra búsqueda y comparando las ofertas de los proveedores…</p>
       <TripGridSkeleton />
     </div>
   );
@@ -63,7 +63,10 @@ async function Results({ searchParams }: { searchParams: Promise<RawSearchParams
   const q = typeof rawQ === "string" ? rawQ : undefined;
   if (q) {
     const parsedQ = naturalQuerySchema.safeParse(q);
-    if (parsedQ.success) interpretation = await interpretQuery(parsedQ.data, { places: destinations.map((d) => ({ city: d.city, country: d.country, region: d.region })) });
+    if (parsedQ.success) interpretation = await interpretQuery(parsedQ.data, {
+      places: destinations.map((d) => ({ city: d.city, country: d.country, region: d.region, area: d.area })),
+      today: date,
+    });
     else queryError = parsedQ.error.issues[0]?.message ?? "Consulta no válida";
   }
   const criteria = interpretation ? mergeCriteria(interpretation.criteria, explicit, structured) : explicit;
@@ -78,7 +81,7 @@ async function Results({ searchParams }: { searchParams: Promise<RawSearchParams
     <>
       <header className="mb-6">
         <p className="text-sm font-semibold uppercase tracking-wider text-accent-600">Resultados</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{summary ? `Viajes para: ${summary}` : "Todos los viajes del catálogo"}</h1>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{summary ? `Ofertas para: ${summary}` : "Todas las ofertas disponibles"}</h1>
         {q && <p className="mt-2 max-w-3xl text-sm italic text-muted">«{q}»</p>}
       </header>
 
@@ -105,7 +108,7 @@ async function Results({ searchParams }: { searchParams: Promise<RawSearchParams
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted" aria-live="polite">
-          <span className="font-semibold text-navy-900">{total}</span> viaje{total === 1 ? "" : "s"} adecuado{total === 1 ? "" : "s"}
+          <span className="font-semibold text-navy-900">{total}</span> oferta{total === 1 ? "" : "s"} adecuada{total === 1 ? "" : "s"}, ordenada{total === 1 ? "" : "s"} por adecuación
           {ranked.alternatives.length > 0 && <> · {ranked.alternatives.length} alternativa{ranked.alternatives.length === 1 ? "" : "s"} próxima{ranked.alternatives.length === 1 ? "" : "s"}</>}
         </p>
         <form method="get" className="flex items-center gap-2">
@@ -125,7 +128,7 @@ async function Results({ searchParams }: { searchParams: Promise<RawSearchParams
       ) : (
         <div className="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-12 text-center">
           <SearchX className="size-10 text-navy-300" aria-hidden />
-          <h2 className="mt-4 text-lg font-bold">No hemos encontrado viajes que cumplan todos los criterios</h2>
+          <h2 className="mt-4 text-lg font-bold">No hemos encontrado ofertas que cumplan todos los criterios</h2>
           <p className="mt-1 max-w-lg text-sm text-muted">
             {ranked.alternatives.length ? "Debajo tienes las alternativas más próximas, con las diferencias respecto a lo que buscáis." : "Prueba a ampliar el presupuesto, la duración o el destino, o pídenos una propuesta a medida."}
           </p>
@@ -135,7 +138,7 @@ async function Results({ searchParams }: { searchParams: Promise<RawSearchParams
       {ranked.alternatives.length > 0 && (
         <section className="mt-14" aria-labelledby="alternativas">
           <h2 id="alternativas" className="text-xl font-bold">Alternativas próximas</h2>
-          <p className="mb-6 mt-1 text-sm text-muted">No cumplen todos vuestros criterios; abre «¿Por qué este viaje?» para ver las diferencias.</p>
+          <p className="mb-6 mt-1 text-sm text-muted">No cumplen todos vuestros criterios; abre «¿Por qué esta oferta?» para ver las diferencias.</p>
           <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
             {ranked.alternatives.map((r) => <TripCard key={r.trip.id} item={r} showExplanation />)}
           </div>
@@ -158,6 +161,8 @@ async function Results({ searchParams }: { searchParams: Promise<RawSearchParams
   );
 }
 
+const MONTH_LABELS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
 function InterpretationBox({ interpretation, criteria }: { interpretation: Interpretation; criteria: SearchCriteria }) {
   const chips: string[] = [];
   if (criteria.group_type) chips.push(GROUP_TYPES[criteria.group_type]);
@@ -165,10 +170,16 @@ function InterpretationBox({ interpretation, criteria }: { interpretation: Inter
   if (criteria.origin) chips.push(`Salida: ${criteria.origin}`);
   if (criteria.destination) chips.push(`Destino: ${criteria.destination}`);
   else if (criteria.destination_region) chips.push(`Destino: ${REGIONS[criteria.destination_region]}`);
+  if (criteria.date_from) chips.push(criteria.date_to ? `Del ${formatDate(criteria.date_from)} al ${formatDate(criteria.date_to)}` : `Salida: ${formatDate(criteria.date_from)}`);
+  else if (criteria.month) chips.push(`En ${MONTH_LABELS[criteria.month - 1]}`);
   if (criteria.duration_days) chips.push(`${criteria.duration_days} días`);
   const season = effectiveSeason(criteria);
-  if (season) chips.push(SEASONS[season]);
+  if (season && !criteria.month && !criteria.date_from) chips.push(SEASONS[season]);
   if (criteria.budget_max) chips.push(`Hasta ${formatEUR(criteria.budget_max)}/persona`);
+  if (criteria.accommodation_level) chips.push(`Alojamiento: ${ACCOMMODATION_LEVELS[criteria.accommodation_level]}`);
+  if (criteria.transport_mode) chips.push(`Transporte: ${TRANSPORT_TYPES[criteria.transport_mode]}`);
+  if (criteria.meal_plan) chips.push(MEAL_PLANS[criteria.meal_plan]);
+  if (criteria.activities) chips.push(`Actividades: ${criteria.activities}`);
   criteria.interests.forEach((i) => chips.push(INTERESTS[i]));
   if (criteria.keywords) chips.push(`«${criteria.keywords}»`);
 
@@ -179,12 +190,12 @@ function InterpretationBox({ interpretation, criteria }: { interpretation: Inter
           <Sparkles className="size-4 text-accent-600" aria-hidden /> Esto es lo que hemos entendido
         </h2>
         <span className="text-xs text-muted">
-          {interpretation.source === "openai" ? "Interpretado con IA" : "Interpretación automática"} · los viajes proceden siempre del catálogo
+          {interpretation.source === "openai" ? "Interpretado con IA" : "Interpretación automática"} · las ofertas y precios proceden siempre de los proveedores, nunca de la IA
         </span>
       </div>
       {chips.length ? (
         <ul className="mt-3 flex flex-wrap gap-2">{chips.map((c) => <li key={c}><Badge variant="accent" className="bg-white px-3 py-1 text-sm">{c}</Badge></li>)}</ul>
-      ) : <p className="mt-2 text-sm text-muted">No hemos podido extraer criterios concretos; te mostramos todo el catálogo.</p>}
+      ) : <p className="mt-2 text-sm text-muted">No hemos podido extraer criterios concretos; te mostramos todas las ofertas.</p>}
       {interpretation.warnings.map((w) => <p key={w} className="mt-3 flex items-center gap-1.5 text-xs text-warning"><Info className="size-3.5" aria-hidden />{w}</p>)}
       {interpretation.questions.length > 0 && (
         <div className="mt-4 border-t border-accent-100 pt-4">

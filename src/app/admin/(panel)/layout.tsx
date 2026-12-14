@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ExternalLink, Inbox, LayoutDashboard, LogOut, Map, Plane } from "lucide-react";
+import { CalendarClock, ExternalLink, History, Inbox, LayoutDashboard, LogOut, Map, Percent, Plane, Truck } from "lucide-react";
 import { logoutAction } from "@/app/admin/actions";
 import { Logo } from "@/components/layout/logo";
 import { Badge, Skeleton } from "@/components/ui/misc";
@@ -12,9 +12,13 @@ export const metadata: Metadata = { title: { default: "Administración", templat
 
 const NAV = [
   { href: "/admin", label: "Resumen", icon: LayoutDashboard },
-  { href: "/admin/viajes", label: "Viajes", icon: Plane },
-  { href: "/admin/destinos", label: "Destinos", icon: Map },
+  { href: "/admin/viajes", label: "Ofertas", icon: Plane },
+  { href: "/admin/proveedores", label: "Proveedores", icon: Truck },
+  { href: "/admin/margenes", label: "Márgenes", icon: Percent },
+  { href: "/admin/vigencias", label: "Vigencias", icon: CalendarClock },
+  { href: "/admin/precios", label: "Historial de precios", icon: History },
   { href: "/admin/solicitudes", label: "Solicitudes", icon: Inbox },
+  { href: "/admin/destinos", label: "Destinos", icon: Map },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -26,6 +26,7 @@ export function DestinationForm({ destination }: { destination?: Destination }) 
         <Field id={`${p}-region`} label="Región" required>
           <Select id={`${p}-region`} name="region" defaultValue={destination?.region ?? "spain"}>{REGION_KEYS.map((k) => <option key={k} value={k}>{REGIONS[k]}</option>)}</Select>
         </Field>
+        <Field id={`${p}-area`} label="Zona / comunidad" hint="Ej.: Andalucía. Se usa en la búsqueda"><Input id={`${p}-area`} name="area" maxLength={80} defaultValue={destination?.area ?? ""} /></Field>
         <Field id={`${p}-lat`} label="Latitud" error={e.latitude}><Input {...fieldA11y(`${p}-lat`, e.latitude)} name="latitude" type="number" step="any" defaultValue={destination?.latitude ?? ""} /></Field>
         <Field id={`${p}-lng`} label="Longitud" error={e.longitude}><Input {...fieldA11y(`${p}-lng`, e.longitude)} name="longitude" type="number" step="any" defaultValue={destination?.longitude ?? ""} /></Field>
       </div>

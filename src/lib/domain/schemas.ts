@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
-  ACCOMMODATION_TYPE_KEYS, DATA_STATUS_KEYS, GROUP_TYPE_KEYS, INQUIRY_SOURCE_KEYS,
-  INQUIRY_STATUS_KEYS, INTEREST_KEYS, PRICING_SEASON_KEYS, PUBLICATION_STATUS_KEYS, REGION_KEYS,
-  SEASON_KEYS, SERVICE_TYPE_KEYS, SOURCE_TYPE_KEYS, SPECIAL_NEED_KEYS, TRANSPORT_TYPE_KEYS,
+  ACCOMMODATION_LEVEL_KEYS, ACCOMMODATION_TYPE_KEYS, AGREEMENT_STATUS_KEYS, AVAILABILITY_STATUS_KEYS,
+  DATA_STATUS_KEYS, GROUP_TYPE_KEYS, INQUIRY_SOURCE_KEYS, INQUIRY_STATUS_KEYS, INTEGRATION_TYPE_KEYS,
+  INTEREST_KEYS, LEGACY_GROUP_TYPE_ALIASES, MEAL_PLAN_KEYS, PRICING_SEASON_KEYS, PROVIDER_TYPE_KEYS,
+  PUBLICATION_STATUS_KEYS, REGION_KEYS, SEASON_KEYS, SERVICE_TYPE_KEYS, SOURCE_TYPE_KEYS,
+  SPECIAL_NEED_KEYS, TRANSPORT_TYPE_KEYS,
 } from "./constants";
 
 /* ------------------------------------------------------------------ */
@@ -32,6 +34,20 @@ const optionalInt = (min: number, max: number) =>
 const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
   z.preprocess((v) => (v === "" || v === null ? undefined : v), z.enum(values).optional());
 
+/** Group type, also accepting the keys used before the repositioning. */
+const optionalGroupType = () =>
+  z.preprocess(
+    (v) => (v === "" || v === null ? undefined : typeof v === "string" ? (LEGACY_GROUP_TYPE_ALIASES[v] ?? v) : v),
+    z.enum(GROUP_TYPE_KEYS).optional(),
+  );
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const optionalIsoDate = () =>
+  z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    z.string().regex(ISO_DATE, "Fecha AAAA-MM-DD").refine((d) => !Number.isNaN(Date.parse(d)), "Fecha no válida").optional(),
+  );
+
 /** Accepts arrays or comma-separated strings; drops unknown values. */
 const enumList = <T extends readonly [string, ...string[]]>(values: T) =>
   z.preprocess((v) => {
@@ -50,7 +66,7 @@ const enumList = <T extends readonly [string, ...string[]]>(values: T) =>
  * scoring only considers the criteria the user actually provided.
  */
 export const searchCriteriaSchema = z.object({
-  group_type: optionalEnum(GROUP_TYPE_KEYS),
+  group_type: optionalGroupType(),
   participants: optionalInt(1, 2000),
   origin: optionalText(80),
   destination_region: optionalEnum(REGION_KEYS),
@@ -59,8 +75,16 @@ export const searchCriteriaSchema = z.object({
   season: optionalEnum(SEASON_KEYS),
   /** Preferred month 1-12 (from a date); used to derive the season. */
   month: optionalInt(1, 12),
+  /** Planned dates (YYYY-MM-DD). date_from also sets month/season. */
+  date_from: optionalIsoDate(),
+  date_to: optionalIsoDate(),
   duration_days: optionalInt(1, 60),
   budget_max: optionalInt(1, 100000),
+  accommodation_level: optionalEnum(ACCOMMODATION_LEVEL_KEYS),
+  transport_mode: optionalEnum(TRANSPORT_TYPE_KEYS),
+  meal_plan: optionalEnum(MEAL_PLAN_KEYS),
+  /** Requested activities in free text ("visitas guiadas, rafting"). */
+  activities: optionalText(200),
   interests: enumList(INTEREST_KEYS).default([]),
   special_needs: enumList(SPECIAL_NEED_KEYS).default([]),
   /** Observations / free keywords used for text relevance. */
@@ -83,7 +107,7 @@ export const catalogFiltersSchema = z.object({
   q: optionalText(120),
   region: optionalEnum(REGION_KEYS),
   category: optionalEnum(INTEREST_KEYS),
-  group_type: optionalEnum(GROUP_TYPE_KEYS),
+  group_type: optionalGroupType(),
   season: optionalEnum(SEASON_KEYS),
   max_days: optionalInt(1, 60),
   max_price: optionalInt(1, 100000),
@@ -112,9 +136,16 @@ export const aiInterpretationSchema = z.object({
   origin: z.string().max(80).nullable(),
   destination_region: z.enum(REGION_KEYS).nullable(),
   destination: z.string().max(80).nullable(),
+  date_from: z.string().regex(ISO_DATE).nullable(),
+  date_to: z.string().regex(ISO_DATE).nullable(),
+  month: z.number().int().min(1).max(12).nullable(),
   duration_days: z.number().int().min(1).max(60).nullable(),
   season: z.enum(SEASON_KEYS).nullable(),
   budget_max: z.number().int().min(1).max(100000).nullable(),
+  accommodation_level: z.enum(ACCOMMODATION_LEVEL_KEYS).nullable(),
+  transport_mode: z.enum(TRANSPORT_TYPE_KEYS).nullable(),
+  meal_plan: z.enum(MEAL_PLAN_KEYS).nullable(),
+  activities: z.string().max(200).nullable(),
   interests: z.array(z.enum(INTEREST_KEYS)).max(9),
   special_needs: z.array(z.enum(SPECIAL_NEED_KEYS)).max(4),
   keywords: z.string().max(300).nullable(),
@@ -139,7 +170,7 @@ export const inquiryInputSchema = z.object({
     z.string().trim().regex(/^[+()\d\s.-]{6,25}$/, "Introduce un teléfono válido").optional(),
   ),
   organization: optionalText(160),
-  group_type: optionalEnum(GROUP_TYPE_KEYS),
+  group_type: optionalGroupType(),
   participants: optionalInt(1, 2000),
   origin: optionalText(80),
   requested_trip_id: z.preprocess((v) => (v === "" ? undefined : v), z.uuid().optional()),
@@ -183,7 +214,9 @@ export const pricingRuleInputSchema = z
     season: z.enum(PRICING_SEASON_KEYS),
     participant_min: z.coerce.number().int().min(1).max(2000),
     participant_max: z.coerce.number().int().min(1).max(2000),
-    price_per_person: z.coerce.number().min(0).max(100000),
+    /** Acquisition cost per person (provider price). The final price is computed with the margin. */
+    cost_per_person: z.coerce.number().min(0).max(100000),
+    /** Supplements at cost. */
     supplements: z.array(supplementSchema).max(20).default([]),
     validity_start: isoDate.default(null),
     validity_end: isoDate.default(null),
@@ -239,6 +272,12 @@ export const tripInputSchema = z
     data_status: z.enum(DATA_STATUS_KEYS).default("pending"),
     source_type: z.enum(SOURCE_TYPE_KEYS).default("own"),
     provider_id: z.preprocess((v) => (v === "" ? null : v), z.uuid().nullable()).default(null),
+    external_ref: nullableText(120).default(null),
+    meal_plan: z.preprocess((v) => (v === "" ? null : v), z.enum(MEAL_PLAN_KEYS).nullable()).default(null),
+    accommodation_level: z.preprocess((v) => (v === "" ? null : v), z.enum(ACCOMMODATION_LEVEL_KEYS).nullable()).default(null),
+    availability_status: z.enum(AVAILABILITY_STATUS_KEYS).default("available"),
+    available_places: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.number().int().min(0).max(10000).nullable()).default(null),
+    price_checked_at: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.string().regex(ISO_DATE, "Fecha AAAA-MM-DD").nullable()).default(null),
     activities: z
       .array(
         z.object({
@@ -299,12 +338,33 @@ export const destinationInputSchema = z.object({
   country: cleanText(80).pipe(z.string().min(2, "País obligatorio")),
   city: cleanText(80).pipe(z.string().min(2, "Ciudad obligatoria")),
   region: z.enum(REGION_KEYS),
+  area: nullableText(80).default(null),
   description: nullableText(2000),
   latitude: z.preprocess((v) => (v === "" || v === undefined ? null : Number(v)), z.number().min(-90).max(90).nullable()),
   longitude: z.preprocess((v) => (v === "" || v === undefined ? null : Number(v)), z.number().min(-180).max(180).nullable()),
   images: z.array(urlString).max(20).default([]),
 });
 export type DestinationInput = z.infer<typeof destinationInputSchema>;
+
+export const providerInputSchema = z.object({
+  id: z.uuid().optional(),
+  name: cleanText(160).pipe(z.string().min(2, "Nombre obligatorio")),
+  provider_type: z.enum(PROVIDER_TYPE_KEYS),
+  integration_type: z.enum(INTEGRATION_TYPE_KEYS).default("manual"),
+  agreement_status: z.enum(AGREEMENT_STATUS_KEYS).default("pending"),
+  website: z.preprocess((v) => (v === "" || v === undefined ? null : v), urlString.nullable()).default(null),
+  contact_email: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : typeof v === "string" ? v.trim().toLowerCase() : v ?? null), z.email("Email no válido").max(160).nullable()).default(null),
+  contact_phone: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v ?? null), z.string().trim().regex(/^[+()\d\s.-]{6,25}$/, "Teléfono no válido").nullable()).default(null),
+  notes: nullableText(2000).default(null),
+  active: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()),
+});
+export type ProviderInput = z.infer<typeof providerInputSchema>;
+
+export const marginSettingsInputSchema = z.object({
+  margin_percent: z.coerce.number({ error: "Debe ser un número" }).min(0, "Mínimo 0 %").max(50, "Máximo 50 %"),
+  margin_cap_per_person: z.coerce.number({ error: "Debe ser un número" }).min(0, "Mínimo 0 €").max(5000, "Máximo 5.000 €"),
+});
+export type MarginSettingsInput = z.infer<typeof marginSettingsInputSchema>;
 
 export const loginSchema = z.object({
   email: z.email("Email no válido"),

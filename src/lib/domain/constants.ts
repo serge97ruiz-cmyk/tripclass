@@ -5,23 +5,39 @@
  */
 
 export const GROUP_TYPES = {
-  educational: "Centro educativo",
-  students: "Estudiantes",
-  associations: "Asociación o club",
+  school: "Colegio o instituto",
+  university: "Universidad",
+  cultural: "Asociación cultural",
+  sports: "Club deportivo",
   corporate: "Empresa",
-  private: "Grupo privado",
-  other: "Otro grupo organizado",
+  professional: "Organización profesional",
+  friends: "Grupo de amigos",
+  family: "Familias",
+  seniors: "Personas mayores",
+  other: "Otro colectivo",
 } as const;
 export type GroupType = keyof typeof GROUP_TYPES;
 export const GROUP_TYPE_KEYS = Object.keys(GROUP_TYPES) as [GroupType, ...GroupType[]];
 
 export const GROUP_TYPE_DESCRIPTIONS: Record<GroupType, string> = {
-  educational: "Colegios, institutos, universidades y FP",
-  students: "Fin de carrera, graduaciones y viajes universitarios",
-  associations: "Culturales, deportivas, musicales y recreativas",
+  school: "Viajes de estudios, ESO, Bachillerato y FP",
+  university: "Fin de carrera, departamentos y viajes académicos",
+  cultural: "Rutas culturales, coros, bandas y peñas",
+  sports: "Torneos, concentraciones y viajes de equipo",
   corporate: "Incentivos, convenciones y team building",
-  private: "Amigos, familias y colectivos",
-  other: "Cualquier otro grupo organizado",
+  professional: "Colegios profesionales, congresos y jornadas",
+  friends: "Escapadas, celebraciones y despedidas",
+  family: "Varias familias viajando juntas",
+  seniors: "Ritmo tranquilo, comodidad y asistencia",
+  other: "Parroquias, ONG, vecinos y otros colectivos",
+};
+
+/** Keys used before the 2026-12 repositioning, still accepted in URLs and old data. */
+export const LEGACY_GROUP_TYPE_ALIASES: Record<string, GroupType> = {
+  educational: "school",
+  students: "university",
+  associations: "cultural",
+  private: "friends",
 };
 
 /** Interests double as trip categories (one main category + secondary interests). */
@@ -82,7 +98,7 @@ export const DATA_STATUSES = {
 export type DataStatus = keyof typeof DATA_STATUSES;
 export const DATA_STATUS_KEYS = Object.keys(DATA_STATUSES) as [DataStatus, ...DataStatus[]];
 
-/** Own packages vs. third-party (future providers, agencies, operators). */
+/** Own packages vs. offers from authorised third-party providers. */
 export const SOURCE_TYPES = {
   own: "Paquete propio",
   third_party: "Proveedor externo",
@@ -160,3 +176,72 @@ export const SPANISH_CITIES = [
   "Sevilla", "Soria", "Tarragona", "Teruel", "Toledo", "Valencia", "Valladolid", "Vigo",
   "Vitoria", "Zamora", "Zaragoza", "Las Palmas de Gran Canaria", "Santa Cruz de Tenerife",
 ] as const;
+
+/* ------------------------------------------------------------------ */
+/* Offers & providers                                                  */
+/* ------------------------------------------------------------------ */
+
+export const ACCOMMODATION_LEVELS = {
+  basic: "Básico (albergue, 1-2*)",
+  mid: "Calidad media (3*)",
+  high: "Calidad alta (4-5*)",
+} as const;
+export type AccommodationLevel = keyof typeof ACCOMMODATION_LEVELS;
+export const ACCOMMODATION_LEVEL_KEYS = Object.keys(ACCOMMODATION_LEVELS) as [AccommodationLevel, ...AccommodationLevel[]];
+
+export const MEAL_PLANS = {
+  room_only: "Solo alojamiento",
+  breakfast: "Alojamiento y desayuno",
+  half_board: "Media pensión",
+  full_board: "Pensión completa",
+  all_inclusive: "Todo incluido",
+} as const;
+export type MealPlan = keyof typeof MEAL_PLANS;
+export const MEAL_PLAN_KEYS = Object.keys(MEAL_PLANS) as [MealPlan, ...MealPlan[]];
+
+export const AVAILABILITY_STATUSES = {
+  available: "Disponible",
+  limited: "Últimas plazas",
+  on_request: "Bajo petición",
+  sold_out: "Sin plazas",
+} as const;
+export type AvailabilityStatus = keyof typeof AVAILABILITY_STATUSES;
+export const AVAILABILITY_STATUS_KEYS = Object.keys(AVAILABILITY_STATUSES) as [AvailabilityStatus, ...AvailabilityStatus[]];
+
+export const PROVIDER_TYPES = {
+  agency: "Agencia de viajes",
+  wholesaler: "Mayorista",
+  tour_operator: "Operador turístico",
+  accommodation: "Alojamiento",
+  transport: "Empresa de transporte",
+  activities: "Organizador de actividades",
+  guides: "Guías y turismo activo",
+} as const;
+export type ProviderType = keyof typeof PROVIDER_TYPES;
+export const PROVIDER_TYPE_KEYS = Object.keys(PROVIDER_TYPES) as [ProviderType, ...ProviderType[]];
+
+/** How offers reach TripClass. Only authorised channels: no scraping. */
+export const INTEGRATION_TYPES = {
+  manual: "Carga manual",
+  feed: "Feed / catálogo autorizado (JSON)",
+  api: "API del proveedor",
+} as const;
+export type IntegrationType = keyof typeof INTEGRATION_TYPES;
+export const INTEGRATION_TYPE_KEYS = Object.keys(INTEGRATION_TYPES) as [IntegrationType, ...IntegrationType[]];
+
+export const AGREEMENT_STATUSES = {
+  pending: "Pendiente de acuerdo",
+  active: "Acuerdo vigente",
+  suspended: "Suspendido",
+  ended: "Finalizado",
+} as const;
+export type AgreementStatus = keyof typeof AGREEMENT_STATUSES;
+export const AGREEMENT_STATUS_KEYS = Object.keys(AGREEMENT_STATUSES) as [AgreementStatus, ...AgreementStatus[]];
+
+export const PRICE_HISTORY_REASONS = {
+  created: "Alta de tarifa",
+  cost_change: "Cambio de coste",
+  margin_change: "Cambio de margen",
+  import: "Importación de proveedor",
+} as const;
+export type PriceHistoryReason = keyof typeof PRICE_HISTORY_REASONS;

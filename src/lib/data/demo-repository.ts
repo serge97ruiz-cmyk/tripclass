@@ -1,31 +1,45 @@
 import { randomUUID } from "node:crypto";
 import { INQUIRY_STATUS_KEYS, PUBLICATION_STATUS_KEYS, type InquiryStatus, type PublicationStatus } from "@/lib/domain/constants";
-import type { DestinationInput, InquiryInput, TripInput } from "@/lib/domain/schemas";
-import type { Category, Destination, Inquiry, InquiryWithTrip, TripDetail, TripSummary } from "@/lib/domain/types";
-import { RepositoryError, type CatalogStats, type TripRepository } from "./repository";
-import { buildDemoInquiries, buildDemoTrips, DEMO_CATEGORIES, DEMO_DESTINATIONS } from "./seed";
+import type { DestinationInput, InquiryInput, ProviderInput } from "@/lib/domain/schemas";
+import type {
+  Category, Destination, Inquiry, InquiryWithTrip, MarginSettings, PriceHistoryEntry, Provider, TripDetail, TripSummary,
+} from "@/lib/domain/types";
+import { DEFAULT_MARGIN } from "@/lib/pricing/margin";
+import {
+  RepositoryError, type CatalogStats, type NewPriceHistoryEntry, type PricedRuleRecord, type TripRecord, type TripRepository,
+} from "./repository";
+import { buildDemoInquiries, buildDemoPriceHistory, buildDemoTrips, DEMO_CATEGORIES, DEMO_DESTINATIONS, DEMO_PROVIDERS } from "./seed";
 
 interface DemoStore {
   categories: Category[];
   destinations: Destination[];
   trips: TripDetail[];
   inquiries: Inquiry[];
+  providers: Provider[];
+  margin: MarginSettings;
+  history: PriceHistoryEntry[];
 }
 
 function createStore(): DemoStore {
+  const trips = buildDemoTrips();
   return {
     categories: structuredClone(DEMO_CATEGORIES),
     destinations: structuredClone(DEMO_DESTINATIONS),
-    trips: buildDemoTrips(),
+    trips,
     inquiries: buildDemoInquiries(),
+    providers: structuredClone(DEMO_PROVIDERS),
+    margin: { ...DEFAULT_MARGIN, updated_at: null },
+    history: buildDemoPriceHistory(trips),
   };
 }
 
 const globalForDemo = globalThis as unknown as { __tripclassDemoStore?: DemoStore };
 
-function toSummary(t: TripDetail): TripSummary {
-  const { activities: _a, accommodations: _b, transports: _c, services: _d, ...summary } = t;
-  return structuredClone(summary);
+/** Public copy: acquisition costs are internal and never leave the admin area. */
+function toPublic(t: TripDetail): TripDetail {
+  const copy = structuredClone(t);
+  copy.pricing_rules = copy.pricing_rules.map(({ cost: _cost, ...r }) => r);
+  return copy;
 }
 
 /**
@@ -57,19 +71,19 @@ export class DemoRepository implements TripRepository {
   }
 
   async listPublishedTrips(): Promise<TripSummary[]> {
-    return this.store.trips.filter((t) => t.publication_status === "published").map((t) => toSummary(this.withRelations(t)));
+    return this.store.trips.filter((t) => t.publication_status === "published").map((t) => toPublic(this.withRelations(t)));
   }
 
   async getPublishedTripBySlug(slug: string): Promise<TripDetail | null> {
     const t = this.store.trips.find((x) => x.slug === slug && x.publication_status === "published");
-    return t ? this.withRelations(t) : null;
+    return t ? toPublic(this.withRelations(t)) : null;
   }
 
   async getPublishedTripsByIds(ids: string[]): Promise<TripDetail[]> {
     return ids
       .map((id) => this.store.trips.find((t) => t.id === id && t.publication_status === "published"))
       .filter((t): t is TripDetail => Boolean(t))
-      .map((t) => this.withRelations(t));
+      .map((t) => toPublic(this.withRelations(t)));
   }
 
   async listCategories(): Promise<Category[]> {
@@ -110,7 +124,7 @@ export class DemoRepository implements TripRepository {
 
   async listAllTrips(): Promise<TripSummary[]> {
     return this.store.trips
-      .map((t) => toSummary(this.withRelations(t)))
+      .map((t) => this.withRelations(t))
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.name.localeCompare(b.name, "es"));
   }
 
@@ -119,7 +133,11 @@ export class DemoRepository implements TripRepository {
     return t ? this.withRelations(t) : null;
   }
 
-  async saveTrip(input: TripInput): Promise<{ id: string; slug: string }> {
+  async findTripIdByExternalRef(providerId: string, externalRef: string): Promise<string | null> {
+    return this.store.trips.find((t) => t.provider_id === providerId && t.external_ref === externalRef)?.id ?? null;
+  }
+
+  async saveTrip(input: TripRecord): Promise<{ id: string; slug: string }> {
     const existing = input.id ? this.store.trips.find((t) => t.id === input.id) : undefined;
     if (input.id && !existing) throw new RepositoryError("Viaje no encontrado", "not_found");
     if (this.store.trips.some((t) => t.slug === input.slug && t.id !== input.id)) {
@@ -128,6 +146,12 @@ export class DemoRepository implements TripRepository {
     const destination = this.store.destinations.find((d) => d.id === input.destination_id);
     const category = this.store.categories.find((c) => c.id === input.category_id);
     if (!destination || !category) throw new RepositoryError("Destino o categoría no válidos", "validation");
+    if (input.provider_id && !this.store.providers.some((p) => p.id === input.provider_id)) {
+      throw new RepositoryError("Proveedor no válido", "validation");
+    }
+    if (input.provider_id && input.external_ref && this.store.trips.some((t) => t.provider_id === input.provider_id && t.external_ref === input.external_ref && t.id !== input.id)) {
+      throw new RepositoryError("Ya existe una oferta de ese proveedor con esa referencia", "conflict");
+    }
 
     const id = existing?.id ?? randomUUID();
     const now = new Date().toISOString();
@@ -155,6 +179,12 @@ export class DemoRepository implements TripRepository {
       data_status: input.data_status,
       source_type: input.source_type,
       provider_id: input.provider_id,
+      external_ref: input.external_ref,
+      meal_plan: input.meal_plan,
+      accommodation_level: input.accommodation_level,
+      availability_status: input.availability_status,
+      available_places: input.available_places,
+      price_checked_at: input.price_checked_at ? `${input.price_checked_at}T00:00:00.000Z` : null,
       created_at: existing?.created_at ?? now,
       updated_at: now,
       destination,
@@ -163,7 +193,7 @@ export class DemoRepository implements TripRepository {
       accommodations: input.accommodations.map((a) => ({ ...a, id: randomUUID(), trip_id: id })),
       transports: input.transports.map((a) => ({ ...a, id: randomUUID(), trip_id: id })),
       services: input.services.map((a) => ({ ...a, id: randomUUID(), trip_id: id })),
-      pricing_rules: input.pricing_rules.map((r) => ({ ...r, id: randomUUID(), trip_id: id })),
+      pricing_rules: input.pricing_rules.map((r: PricedRuleRecord) => ({ ...structuredClone(r), trip_id: id })),
     };
     if (existing) this.store.trips[this.store.trips.indexOf(existing)] = trip;
     else this.store.trips.push(trip);
@@ -231,5 +261,60 @@ export class DemoRepository implements TripRepository {
       inquiriesLast30Days: this.store.inquiries.filter((i) => i.created_at >= since).length,
       destinations: this.store.destinations.length,
     };
+  }
+
+  async listProviders(): Promise<Provider[]> {
+    return structuredClone(this.store.providers).sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }
+
+  async saveProvider(input: ProviderInput): Promise<{ id: string }> {
+    if (this.store.providers.some((p) => p.name.toLowerCase() === input.name.toLowerCase() && p.id !== input.id)) {
+      throw new RepositoryError("Ya existe un proveedor con ese nombre", "conflict");
+    }
+    const now = new Date().toISOString();
+    if (input.id) {
+      const p = this.store.providers.find((x) => x.id === input.id);
+      if (!p) throw new RepositoryError("Proveedor no encontrado", "not_found");
+      Object.assign(p, { ...input, id: p.id, updated_at: now });
+      return { id: p.id };
+    }
+    const p: Provider = { ...input, id: randomUUID(), is_demo: false, created_at: now, updated_at: now };
+    this.store.providers.push(p);
+    return { id: p.id };
+  }
+
+  async getMarginSettings(): Promise<MarginSettings> {
+    return { ...this.store.margin };
+  }
+
+  async applyMarginSettings(
+    settings: Pick<MarginSettings, "margin_percent" | "margin_cap_per_person">,
+    rules: Array<Pick<PricedRuleRecord, "id" | "price_per_person" | "supplements" | "cost">>,
+  ): Promise<void> {
+    const byId = new Map(rules.map((r) => [r.id, r]));
+    for (const t of this.store.trips) {
+      for (const r of t.pricing_rules) {
+        const u = byId.get(r.id);
+        if (!u) continue;
+        r.price_per_person = u.price_per_person;
+        r.supplements = structuredClone(u.supplements);
+        r.cost = structuredClone(u.cost);
+      }
+    }
+    this.store.margin = { ...settings, updated_at: new Date().toISOString() };
+  }
+
+  async listPriceHistory(filter?: { trip_id?: string; limit?: number }): Promise<PriceHistoryEntry[]> {
+    const names = new Map(this.store.trips.map((t) => [t.id, t.name]));
+    return this.store.history
+      .filter((h) => !filter?.trip_id || h.trip_id === filter.trip_id)
+      .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
+      .slice(0, filter?.limit ?? 500)
+      .map((h) => ({ ...h, trip_name: names.get(h.trip_id) ?? "Oferta eliminada" }));
+  }
+
+  async appendPriceHistory(entries: NewPriceHistoryEntry[]): Promise<void> {
+    const now = new Date().toISOString();
+    this.store.history.push(...entries.map((e) => ({ ...e, id: randomUUID(), recorded_at: now })));
   }
 }

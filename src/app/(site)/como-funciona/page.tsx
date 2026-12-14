@@ -4,14 +4,16 @@ import { STEPS } from "@/components/marketing/steps";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/misc";
 
-export const metadata: Metadata = { title: "Cómo funciona", description: "Cómo TripClass encuentra el viaje organizado adecuado para vuestro grupo." };
+export const metadata: Metadata = { title: "Cómo funciona", description: "Cómo TripClass busca y compara ofertas de viajes para grupos de distintos proveedores." };
 
 const FAQ = [
-  ["¿Los precios que veo son definitivos?", "No. Son precios orientativos calculados con las tarifas del catálogo según temporada y tamaño del grupo. El precio definitivo se confirma siempre en el presupuesto. Cuando no hay tarifa publicada mostramos «Consultar»."],
-  ["¿Qué hace la inteligencia artificial?", "Solo interpreta vuestra descripción para convertirla en criterios de búsqueda (participantes, fechas, presupuesto…). Los viajes, precios y servicios salen siempre de nuestra base de datos: la IA no inventa ofertas."],
-  ["¿Cómo se calcula el porcentaje de adecuación?", "Cada viaje se puntúa según destino, intereses, presupuesto, tipo y tamaño de grupo, duración, temporada y ciudad de salida. Solo cuentan los criterios que indicáis, y en cada tarjeta podéis ver el motivo de la puntuación."],
+  ["¿De dónde salen las ofertas?", "De proveedores con los que existe un acuerdo comercial o un catálogo autorizado: agencias, mayoristas, operadores turísticos, alojamientos, transportistas y organizadores de actividades. No copiamos ofertas de webs de terceros. En esta versión de demostración, los proveedores y las ofertas son ficticios y están marcados como DEMO."],
+  ["¿Qué precio veo?", "El precio final por persona: la tarifa del proveedor para el tamaño de vuestro grupo, con los gastos obligatorios incluidos y nuestro servicio de búsqueda y gestión. Los suplementos opcionales se muestran aparte. Cada oferta indica cuándo se consultó el precio."],
+  ["¿Los precios son definitivos?", "Dependen de la disponibilidad del proveedor en el momento de reservar, por eso los confirmamos siempre en el presupuesto. Cuando no hay una tarifa vigente para vuestras fechas mostramos «Consultar» en lugar de inventar un precio."],
+  ["¿Qué hace la inteligencia artificial?", "Solo interpreta vuestra descripción para convertirla en criterios de búsqueda (participantes, fechas, presupuesto…). Las ofertas, precios y servicios salen siempre de los datos de los proveedores: la IA no inventa ofertas, precios ni disponibilidad."],
+  ["¿Cómo se calcula el porcentaje de adecuación?", "Cada oferta se puntúa según destino, fechas, presupuesto, tipo y tamaño de grupo, duración, alojamiento, transporte, régimen de comidas, actividades, intereses, disponibilidad y ciudad de salida. Los resultados se ordenan por adecuación, no solo por precio. Solo cuentan los criterios que indicáis, y en cada tarjeta podéis ver el motivo de la puntuación."],
   ["¿Puedo reservar o pagar online?", "Todavía no. En esta versión podéis solicitar información y presupuesto sin compromiso; un coordinador os contactará."],
-  ["¿Qué pasa si ningún viaje encaja?", "Os mostramos las alternativas más próximas indicando en qué se diferencian, y podéis pedirnos una propuesta a medida."],
+  ["¿Qué pasa si ninguna oferta encaja?", "Os mostramos las alternativas más próximas indicando en qué se diferencian, y podéis pedirnos una propuesta a medida."],
 ];
 
 export default function HowItWorksPage() {
@@ -20,7 +22,7 @@ export default function HowItWorksPage() {
       <header className="max-w-3xl">
         <p className="text-sm font-semibold uppercase tracking-wider text-accent-600">Cómo funciona</p>
         <h1 className="mt-2 text-4xl font-extrabold">Buscar un viaje de grupo, sin perder semanas en correos</h1>
-        <p className="mt-4 text-lg text-muted">TripClass combina un catálogo de viajes organizados con un buscador que entiende cómo es vuestro grupo.</p>
+        <p className="mt-4 text-lg text-muted">TripClass reúne ofertas de viajes para grupos de distintos proveedores y las ordena con un buscador que entiende cómo es vuestro grupo.</p>
       </header>
       <ol className="mt-12 grid gap-6 md:grid-cols-2">
         {STEPS.map((s, i) => (

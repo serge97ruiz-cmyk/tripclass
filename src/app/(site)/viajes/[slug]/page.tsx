@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BedDouble, Bus, CalendarDays, Check, ChevronRight, Clock, MapPin, Plane, Ship, TrainFront, Users, X } from "lucide-react";
+import { BedDouble, Bus, CalendarDays, Check, ChevronRight, Clock, MapPin, Plane, Ship, TrainFront, Users, Utensils, X } from "lucide-react";
 import { InquiryForm } from "@/components/forms/inquiry-form";
 import { CompareToggle } from "@/components/trips/compare-controls";
+import { AVAILABILITY_VARIANT, accommodationLabel, availabilityLabel, mealPlanLabel } from "@/components/trips/offer-facts";
 import { PriceTag } from "@/components/trips/price-tag";
 import { TripImage } from "@/components/trips/trip-image";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,7 +23,7 @@ type Params = Promise<{ slug: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
   const trip = await (await getRepository()).getPublishedTripBySlug(slug);
-  if (!trip) return { title: "Viaje no encontrado" };
+  if (!trip) return { title: "Oferta no encontrada" };
   return {
     title: trip.name,
     description: trip.short_description,
@@ -54,7 +55,7 @@ async function TripContent({ params }: { params: Params }) {
   return (
     <article className="container-page py-8">
       <nav aria-label="Ruta de navegación" className="mb-4 flex items-center gap-1 text-sm text-muted">
-        <Link href="/viajes" className="hover:text-navy-900">Viajes</Link>
+        <Link href="/viajes" className="hover:text-navy-900">Ofertas</Link>
         <ChevronRight className="size-3.5" aria-hidden />
         <span aria-current="page" className="truncate text-navy-900">{trip.name}</span>
       </nav>
@@ -66,14 +67,15 @@ async function TripContent({ params }: { params: Params }) {
           <header>
             <div className="mb-3 flex flex-wrap gap-2">
               {trip.data_status === "demo" && <Badge variant="demo">DEMO</Badge>}
+              <Badge variant={AVAILABILITY_VARIANT[trip.availability_status]}>{availabilityLabel(trip)}</Badge>
               <Badge variant="accent">{trip.category.name}</Badge>
               {trip.interests.map((i) => <Badge key={i} variant="outline">{INTERESTS[i]}</Badge>)}
             </div>
             <h1 className="text-3xl font-extrabold sm:text-4xl">{trip.name}</h1>
             <p className="mt-2 flex items-center gap-1.5 text-muted"><MapPin className="size-4" aria-hidden />{trip.destination.city}, {trip.destination.country}</p>
             {trip.data_status === "demo" && (
-              <Alert variant="warning" className="mt-5" title="Viaje de demostración">
-                Este viaje forma parte del catálogo de prueba de TripClass. No es una oferta comercial real: precios, servicios y disponibilidad son ilustrativos.
+              <Alert variant="warning" className="mt-5" title="Oferta de demostración">
+                Esta oferta y su proveedor son ficticios: forman parte de los datos de prueba de TripClass. No es una oferta comercial real; precios, servicios y disponibilidad son ilustrativos.
               </Alert>
             )}
           </header>
@@ -83,6 +85,10 @@ async function TripContent({ params }: { params: Params }) {
             <Fact icon={Users} label="Participantes" value={`${trip.min_participants} – ${trip.max_participants}`} />
             <Fact icon={CalendarDays} label="Temporadas" value={trip.seasons.length ? trip.seasons.map((s) => SEASONS[s]).join(", ") : "Consultar"} />
             <Fact icon={MapPin} label="Salidas desde" value={trip.departure_cities.length ? `${trip.departure_cities.slice(0, 3).join(", ")}${trip.departure_cities.length > 3 ? ` y ${trip.departure_cities.length - 3} más` : ""}` : "A convenir"} />
+            <Fact icon={BedDouble} label="Alojamiento" value={accommodationLabel(trip) ?? "A confirmar"} />
+            <Fact icon={Utensils} label="Régimen" value={mealPlanLabel(trip) ?? "A confirmar"} />
+            <Fact icon={Bus} label="Transporte" value={trip.transports.length ? [...new Set(trip.transports.map((t) => TRANSPORT_TYPES[t.transport_type]))].join(" + ") : "No incluido"} />
+            <Fact icon={Check} label="Disponibilidad" value={availabilityLabel(trip)} />
           </dl>
 
           <Section title="Descripción">
@@ -166,9 +172,9 @@ async function TripContent({ params }: { params: Params }) {
               <>
                 <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full text-left text-sm">
-                    <caption className="sr-only">Tarifas orientativas por persona</caption>
+                    <caption className="sr-only">Precio final por persona según tamaño de grupo</caption>
                     <thead className="bg-surface text-navy-900">
-                      <tr><th scope="col" className="px-4 py-3 font-semibold">Temporada</th><th scope="col" className="px-4 py-3 font-semibold">Participantes</th><th scope="col" className="px-4 py-3 font-semibold">Precio/persona</th><th scope="col" className="px-4 py-3 font-semibold">Validez</th></tr>
+                      <tr><th scope="col" className="px-4 py-3 font-semibold">Temporada</th><th scope="col" className="px-4 py-3 font-semibold">Participantes</th><th scope="col" className="px-4 py-3 font-semibold">Precio final/persona</th><th scope="col" className="px-4 py-3 font-semibold">Validez</th></tr>
                     </thead>
                     <tbody>
                       {trip.pricing_rules.map((r) => (
@@ -183,7 +189,10 @@ async function TripContent({ params }: { params: Params }) {
                   </table>
                 </div>
                 <Supplements trip={trip} />
-                <p className="mt-3 text-xs text-muted">Precios orientativos por persona, sujetos a disponibilidad. El precio definitivo se confirma en el presupuesto.</p>
+                <p className="mt-3 text-xs text-muted">
+                  Precios finales por persona con los gastos obligatorios incluidos, según la tarifa del proveedor
+                  {trip.price_checked_at ? ` consultada el ${formatDate(trip.price_checked_at)}` : ""}. Sujetos a disponibilidad: se confirman en el presupuesto.
+                </p>
               </>
             ) : <p className="text-muted">Tarifas pendientes de publicar. Solicita presupuesto para recibir una propuesta.</p>}
           </Section>
@@ -207,7 +216,9 @@ async function TripContent({ params }: { params: Params }) {
             <ul className="space-y-2 border-t border-border pt-4 text-sm text-navy-800">
               <li className="flex justify-between"><span className="text-muted">Duración</span>{trip.duration_days} días</li>
               <li className="flex justify-between"><span className="text-muted">Grupo</span>{trip.min_participants}–{trip.max_participants} personas</li>
-              <li className="flex justify-between"><span className="text-muted">Tipo</span>{trip.source_type === "own" ? "Paquete propio" : "Proveedor externo"}</li>
+              <li className="flex justify-between"><span className="text-muted">Oferta</span>{trip.source_type === "own" ? "Paquete propio" : "Proveedor con acuerdo"}</li>
+              {trip.external_ref && <li className="flex justify-between"><span className="text-muted">Referencia</span>{trip.external_ref}</li>}
+              {trip.price_checked_at && <li className="flex justify-between"><span className="text-muted">Precio consultado</span>{formatDate(trip.price_checked_at)}</li>}
             </ul>
           </Card>
         </aside>
@@ -232,15 +243,16 @@ function Gallery({ images, trip }: { images: string[]; trip: TripDetail }) {
 }
 
 function Supplements({ trip }: { trip: TripDetail }) {
-  const all = new Map<string, { name: string; amount: number; per: string; optional: boolean }>();
-  for (const r of trip.pricing_rules) for (const s of r.supplements) all.set(`${s.name}-${s.amount}`, s);
+  const all = new Map<string, { name: string; amount: number; per: string; optional: boolean; included_in_price?: boolean }>();
+  for (const r of trip.pricing_rules) for (const s of r.supplements) all.set(`${s.name}-${s.amount}-${s.included_in_price ? 1 : 0}`, s);
   if (!all.size) return null;
+  const items = [...all.values()];
   return (
     <ul className="mt-4 space-y-1 text-sm">
-      {[...all.values()].map((s) => (
-        <li key={s.name + s.amount} className="flex justify-between gap-4 border-b border-dashed border-border py-1.5">
-          <span>{s.name} <span className="text-muted">({s.optional ? "opcional" : "obligatorio"})</span></span>
-          <span className="font-medium">{formatEUR(s.amount)} {s.per === "person" ? "/persona" : "/grupo"}</span>
+      {items.map((s) => (
+        <li key={`${s.name}-${s.amount}-${s.included_in_price ? 1 : 0}`} className="flex justify-between gap-4 border-b border-dashed border-border py-1.5">
+          <span>{s.name} <span className="text-muted">({s.included_in_price ? "obligatorio, ya incluido en el precio" : s.optional ? "opcional" : "obligatorio, por grupo"})</span></span>
+          <span className="font-medium">{s.included_in_price ? "Incluido" : `${formatEUR(s.amount)} ${s.per === "person" ? "/persona" : "/grupo"}`}</span>
         </li>
       ))}
     </ul>
@@ -267,7 +279,7 @@ function Fact({ icon: Icon, label, value }: { icon: typeof Clock; label: string;
 
 function TripSkeleton() {
   return (
-    <div className="container-page py-8" role="status" aria-label="Cargando viaje">
+    <div className="container-page py-8" role="status" aria-label="Cargando oferta">
       <Skeleton className="h-[260px] rounded-2xl sm:h-[420px]" />
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
         <div className="space-y-4"><Skeleton className="h-10 w-2/3" /><Skeleton className="h-5 w-1/3" /><Skeleton className="h-28" /><Skeleton className="h-64" /></div>
